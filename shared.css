@@ -1,7 +1,7 @@
 /* ============================================================
    AURELIA — shared chrome
    Edit this file to change the topbar, buttons, loading,
-   home screen, or design tokens everywhere at once.
+   home screen, settings button, or design tokens everywhere.
    ============================================================ */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -19,6 +19,7 @@ html, body { margin: 0; padding: 0; }
   --ink-3:   #9A9A9A;
   --line:    #E8E6E1;
   --line-2:  #D4D2CB;
+  --input-bg:#FBFAF8;
 
   --r-sm: 6px;
   --r:    8px;
@@ -34,6 +35,21 @@ html, body { margin: 0; padding: 0; }
   --topbar-h: 56px;
 }
 
+[data-theme="dark"] {
+  --bg:      #121212;
+  --surface: #1C1C1C;
+  --ink:     #F2F2F2;
+  --ink-2:   #B3B3B3;
+  --ink-3:   #7A7A7A;
+  --line:    #2E2E2E;
+  --line-2:  #444444;
+  --input-bg:#222222;
+  --orange-soft:#2A1A12;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+  --shadow:    0 2px 8px rgba(0,0,0,.5);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,.6);
+}
+
 body {
   font-family: var(--font-sans);
   font-size: 14px;
@@ -42,6 +58,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
+  zoom: var(--ui-scale, 1);
 }
 
 button, input, select, textarea {
@@ -66,7 +83,7 @@ button, input, select, textarea {
 }
 .topbar-left   { flex: 0 0 auto; }
 .topbar-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.topbar-right  { flex: 0 0 auto; }
+.topbar-right  { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 
 .logo {
   display: inline-flex;
@@ -79,6 +96,7 @@ button, input, select, textarea {
   transition: background .12s;
 }
 .logo:hover { background: #F5F3EF; }
+[data-theme="dark"] .logo:hover { background: var(--line); }
 .logo-img { height: 26px; width: 26px; object-fit: contain; border-radius: 6px; }
 .logo-mark { display: inline-flex; align-items: center; justify-content: center; }
 .logo-mark svg { width: 22px; height: 22px; }
@@ -92,6 +110,7 @@ button, input, select, textarea {
   padding: 3px;
   gap: 2px;
 }
+[data-theme="dark"] .mode-switch { background: #262626; }
 .mode-switch button {
   border: 0;
   background: transparent;
@@ -132,7 +151,7 @@ button, input, select, textarea {
   padding: 0 14px 0 38px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #FBFAF8;
+  background: var(--input-bg);
   font-size: 13.5px;
   outline: none;
   transition: all .15s;
@@ -194,6 +213,7 @@ button, input, select, textarea {
   white-space: nowrap;
 }
 .btn:hover { background: #F5F3EF; border-color: var(--line-2); }
+[data-theme="dark"] .btn:hover { background: var(--line); }
 .btn:active { transform: translateY(0.5px); }
 .btn-primary {
   background: var(--orange);
@@ -203,6 +223,7 @@ button, input, select, textarea {
 .btn-primary:hover { background: var(--orange-deep); border-color: var(--orange-deep); }
 .btn-ghost { border-color: transparent; background: transparent; }
 .btn-ghost:hover { background: #F5F3EF; }
+[data-theme="dark"] .btn-ghost:hover { background: var(--line); }
 .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
 .btn-block { width: 100%; }
 
@@ -220,6 +241,7 @@ button, input, select, textarea {
   flex: 0 0 auto;
 }
 .icon-btn:hover { background: #F5F3EF; color: var(--ink); }
+[data-theme="dark"] .icon-btn:hover { background: var(--line); color: var(--ink); }
 
 /* ---------- toast ---------- */
 .toast {
@@ -228,7 +250,7 @@ button, input, select, textarea {
   bottom: 28px;
   transform: translateX(-50%) translateY(16px);
   background: var(--ink);
-  color: #fff;
+  color: var(--bg);
   font-size: 13px;
   padding: 10px 18px;
   border-radius: 10px;
@@ -411,8 +433,21 @@ button, input, select, textarea {
   transition: all .12s;
 }
 .home-skip:hover { color: var(--ink); background: #F5F3EF; }
+[data-theme="dark"] .home-skip:hover { background: var(--line); }
 
 @media (max-width: 640px) {
   .home-modes { grid-template-columns: 1fr; }
   .home-brand h1 { font-size: 26px; }
+}
+
+/* ---------- leaflet dark chrome ---------- */
+[data-theme="dark"] .leaflet-control-attribution {
+  background: rgba(0,0,0,.65) !important;
+  color: var(--ink-3) !important;
+}
+[data-theme="dark"] .leaflet-control-attribution a { color: var(--ink-2) !important; }
+[data-theme="dark"] .leaflet-control-scale-line {
+  background: rgba(0,0,0,.65) !important;
+  color: var(--ink-2) !important;
+  border-color: var(--line) !important;
 }
