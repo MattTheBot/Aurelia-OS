@@ -7,20 +7,151 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="shared.css">
 <style>
-.sheet-row { cursor: pointer; }
+/* ---------- print-mode layout ---------- */
+.sheet-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 6px 7px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); cursor: pointer;
+}
 .sheet-row:hover { background: var(--input-bg); }
-.sheet-row .sid { flex: 0 0 26px; }
+.sheet-row.selected { border-color: var(--orange); background: var(--orange-soft); }
+.sheet-row .sid {
+  font-family: var(--font-mono); font-weight: 600; font-size: 11px;
+  color: var(--orange-deep); width: 26px; flex: 0 0 26px;
+}
+.sheet-name-input {
+  flex: 1; min-width: 0; height: 24px;
+  border: 1px solid var(--line); border-radius: 5px;
+  background: var(--input-bg); font-size: 11.5px;
+  padding: 0 6px; color: var(--ink); outline: none;
+}
+.sheet-name-input:focus { border-color: var(--orange); background: var(--surface); }
+.sheet-coords {
+  width: 100%; padding-left: 32px;
+  font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3);
+}
 .sheet-row .del-btn {
   width: 20px; height: 20px; border: 0; background: transparent;
   border-radius: 4px; cursor: pointer; color: var(--ink-3);
-  display: grid; place-items: center; margin-left: auto;
+  display: grid; place-items: center; flex: 0 0 20px;
 }
 .sheet-row .del-btn:hover { background: var(--line); color: var(--orange-deep); }
+
 .sheet-tag {
   background: rgba(255,107,53,.92); color: #fff;
   font: 600 10px var(--font-mono); padding: 1px 6px; border-radius: 4px;
   transform: translate(-2px,-18px); box-shadow: 0 2px 4px rgba(0,0,0,.2);
-  white-space: nowrap; pointer-events: none;
+  white-space: nowrap; pointer-events: none; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- preview: two-column grid ---------- */
+.print-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 22px;
+  align-items: start;
+}
+.print-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-content: flex-start;
+  min-width: 0;
+}
+.page-wrap { position: relative; flex: 0 0 auto; }
+.page {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0,0,0,.28);
+}
+
+/* right panel fills the full height of the right column */
+.print-export-panel {
+  position: sticky;
+  top: 92px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  min-height: calc(100vh - 114px);
+  max-height: calc(100vh - 114px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.print-export-panel .pp-title {
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px;
+}
+.print-export-panel .pp-section + .pp-section {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.print-export-panel .pp-note {
+  font-size: 11px; color: var(--ink-3); line-height: 1.45; margin-top: 8px;
+}
+
+/* page list in the export panel */
+.pp-page-row {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 5px;
+}
+.pp-page-row .sid {
+  font-family: var(--font-mono); font-weight: 600; font-size: 11px;
+  color: var(--orange-deep); width: 24px; flex: 0 0 24px;
+}
+
+/* ---------- page furniture visibility toggles ---------- */
+.print-grid.hide-id .p-id,
+.print-grid.hide-scale .p-scale,
+.print-grid.hide-coords .p-coord,
+.print-grid.hide-bar .p-bar,
+.print-grid.hide-north .p-north,
+.print-grid.hide-crop .p-crop,
+.print-grid.hide-tabs .p-tab { display: none; }
+
+/* ---------- color modes ---------- */
+.print-grid.color-gray .page-map { filter: grayscale(1) contrast(1.06); }
+.print-grid.color-bw .page-map { filter: grayscale(1) contrast(1.45) brightness(1.04); }
+
+/* ---------- page id / footer tweaks ---------- */
+.p-id {
+  max-width: 62%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.p-foot-mid {
+  flex: 1; text-align: center;
+  font: 500 8px/1.2 var(--font-sans); color: #14161A;
+  padding: 0 2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- glue tabs: trapezoid paper-craft tabs in the margin ---------- */
+.p-tab {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+  background: rgba(255,107,53,.16);
+  color: #C9481A;
+  font: 600 7px/1 var(--font-sans);
+  text-align: center;
+  padding: 0.4mm;
+  box-sizing: border-box;
+  border: 0 !important;
+  transform: none !important;
+  max-height: none; max-width: none;
+}
+.p-tab span { display: block; }
+.p-tab-east { clip-path: polygon(0 0, 100% 15%, 100% 85%, 0 100%); }
+.p-tab-west { clip-path: polygon(100% 0, 0 15%, 0 85%, 100% 100%); }
+.p-tab-south { clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%); }
+.p-tab-north { clip-path: polygon(16% 0, 84% 0, 100% 100%, 0 100%); }
+.p-tab-east span, .p-tab-west span { writing-mode: vertical-rl; }
+
+@media print {
+  .print-preview { display: block !important; }
+  .print-export-panel { display: none !important; }
 }
 </style>
 </head>
@@ -64,6 +195,12 @@
         </div>
         <div class="pp-note">Changing size or orientation resizes every sheet around its centre.</div>
       </div>
+
+      <div class="pp-section">
+        <div class="pp-title">Pages</div>
+        <div id="exPageList"></div>
+      </div>
+
       <div class="pp-section">
         <div class="pp-title">Color</div>
         <div class="seg" id="exColor">
@@ -72,21 +209,24 @@
           <button data-v="bw">B&amp;W</button>
         </div>
       </div>
+
       <div class="pp-section">
         <div class="pp-title">Page furniture</div>
         <label class="ov-row"><input type="checkbox" id="exGlue"><span class="ov-toggle"></span><span class="ov-name">Glue tabs to neighbours</span></label>
-        <label class="ov-row"><input type="checkbox" id="exSheetId"><span class="ov-toggle"></span><span class="ov-name">Sheet number</span></label>
+        <label class="ov-row"><input type="checkbox" id="exSheetId"><span class="ov-toggle"></span><span class="ov-name">Sheet number &amp; name</span></label>
         <label class="ov-row"><input type="checkbox" id="exScale"><span class="ov-toggle"></span><span class="ov-name">Scale text</span></label>
         <label class="ov-row"><input type="checkbox" id="exCoords"><span class="ov-toggle"></span><span class="ov-name">Coordinates</span></label>
         <label class="ov-row"><input type="checkbox" id="exBar"><span class="ov-toggle"></span><span class="ov-name">Scale bar</span></label>
         <label class="ov-row"><input type="checkbox" id="exNorth"><span class="ov-toggle"></span><span class="ov-name">North arrow</span></label>
-        <label class="ov-row"><input type="checkbox" id="exCrop"><span class="ov-toggle"></span><span class="ov-name">Crop marks</span></label>
+        <label class="ov-row"><input type="checkbox" id="exCrop"><span class="ov-toggle"></span><span class="ov-name">Corner trim marks</span></label>
       </div>
+
       <div class="pp-section">
         <div class="pp-title">Caption</div>
         <input class="text-input" id="exFooter" placeholder="Title or footer text">
         <label class="ov-row" style="margin-top:6px"><input type="checkbox" id="exDate"><span class="ov-toggle"></span><span class="ov-name">Include date</span></label>
       </div>
+
       <div class="pp-section">
         <div class="pp-title">Summary</div>
         <div class="kv"><span>Sheets</span><span id="exCount">0</span></div>
@@ -94,6 +234,7 @@
         <div class="kv"><span>Scale</span><span id="exScaleTxt">—</span></div>
         <div class="kv"><span>Snap</span><span id="exSnap">on</span></div>
       </div>
+
       <div class="pp-section">
         <button class="btn btn-primary btn-block" id="doPrintBtn2">Print / PDF</button>
         <div class="pp-note">Use the browser print dialog. Choose "Save as PDF" for a digital file.</div>
@@ -169,7 +310,7 @@
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
 
-  /* ============ OPTIONS ============ */
+  /* ============ CONSTANTS ============ */
   var PAGE_SIZES = {
     a4:      { w: 210,   h: 297 },
     a3:      { w: 297,   h: 420 },
@@ -178,18 +319,30 @@
     legal:   { w: 215.9, h: 355.6 },
     tabloid: { w: 279.4, h: 431.8 }
   };
+  var PX_PER_MM = 3.7795275591;
 
-  var OPTS_KEY = 'aurelia.print.v4';
+  var OPTS_KEY = 'aurelia.print.v5';
   var opts = Aurelia.load(OPTS_KEY, null) || { pageSize: 'a4', orient: 'portrait', scale: 25000, margin: 10, snap: true };
 
-  var EXPORT_KEY = 'aurelia.printexport.v1';
+  var EXPORT_KEY = 'aurelia.printexport.v2';
   var exportOpts = Aurelia.load(EXPORT_KEY, null) || {
     glueTabs: true, sheetId: true, scale: true, coords: true, scaleBar: true,
-    north: true, cropMarks: true, colorMode: 'color', footerText: '', showDate: true
+    north: true, cropMarks: false, colorMode: 'color', footerText: '', showDate: true
   };
+  if (typeof exportOpts.cropMarks !== 'boolean') exportOpts.cropMarks = false;
+
+  var SHEETS_KEY = 'aurelia.print.sheets.v1';
 
   function saveOpts() { Aurelia.save(OPTS_KEY, opts); }
   function saveExport() { Aurelia.save(EXPORT_KEY, exportOpts); }
+
+  function escAttr(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+  function sheetLabel(sheet) {
+    if (sheet.name && sheet.name !== sheet.id) return sheet.id + ' · ' + sheet.name;
+    return sheet.id;
+  }
 
   function sheetSizeMeters() {
     var p = PAGE_SIZES[opts.pageSize];
@@ -197,8 +350,11 @@
     var h = opts.orient === 'portrait' ? p.h : p.w;
     var usableW = w - 2 * opts.margin;
     var usableH = h - 2 * opts.margin;
-    return { pageW: w, pageH: h, usableW: usableW, usableH: usableH,
-      metersW: (usableW / 1000) * opts.scale, metersH: (usableH / 1000) * opts.scale };
+    return {
+      pageW: w, pageH: h, usableW: usableW, usableH: usableH,
+      metersW: (usableW / 1000) * opts.scale,
+      metersH: (usableH / 1000) * opts.scale
+    };
   }
 
   /* ============ STATE ============ */
@@ -211,6 +367,38 @@
 
   function modalOpen() { return document.getElementById('printModal').classList.contains('open'); }
 
+  /* ============ PERSIST SHEETS ============ */
+  function serializeSheets() {
+    return {
+      seq: sheetSeq,
+      sheets: sheets.map(function (s) {
+        return {
+          id: s.id, name: s.name || '',
+          bounds: [
+            [s.bounds.getSouth(), s.bounds.getWest()],
+            [s.bounds.getNorth(), s.bounds.getEast()]
+          ]
+        };
+      })
+    };
+  }
+  function saveSheets() {
+    Aurelia.save(SHEETS_KEY, serializeSheets());
+  }
+  function loadSheets() {
+    var data = Aurelia.load(SHEETS_KEY, null);
+    if (!data || !Array.isArray(data.sheets)) return;
+    sheetSeq = data.seq || 0;
+    data.sheets.forEach(function (item) {
+      if (!item || !item.bounds || !item.bounds[0] || !item.bounds[1]) return;
+      var b = L.latLngBounds(
+        [item.bounds[0][0], item.bounds[0][1]],
+        [item.bounds[1][0], item.bounds[1][1]]
+      );
+      createSheetObject(item.id, item.name || '', b);
+    });
+  }
+
   /* ============ SNAP ============ */
   function snapBounds(bounds, excludeId) {
     if (!opts.snap) return bounds;
@@ -219,7 +407,8 @@
     var thresholdM = 16 * mpp;
     var latM = 111320;
     var lngM = 111320 * Math.cos(center.lat * Math.PI / 180);
-    var west = bounds.getWest(), east = bounds.getEast(), south = bounds.getSouth(), north = bounds.getNorth();
+    var west = bounds.getWest(), east = bounds.getEast();
+    var south = bounds.getSouth(), north = bounds.getNorth();
     var bestDx = null, bestDy = null;
 
     sheets.forEach(function (o) {
@@ -245,6 +434,24 @@
   }
 
   /* ============ CREATE SHEET ============ */
+  function createSheetObject(id, name, bounds) {
+    var rect = L.rectangle(bounds, {
+      color: '#FF6B35', weight: 2, fillColor: '#FF6B35', fillOpacity: 0.05, dashArray: '5 4'
+    }).addTo(map);
+    var tag = L.marker(bounds.getNorthWest(), {
+      icon: L.divIcon({
+        className: '',
+        html: '<div class="sheet-tag">' + escAttr(id + (name && name !== id ? ' · ' + name : '')) + '</div>',
+        iconSize: [0, 0], iconAnchor: [0, 0]
+      }),
+      interactive: false
+    }).addTo(map);
+    var sheet = { id: id, name: name || '', bounds: bounds, rect: rect, tag: tag };
+    attachDrag(sheet);
+    sheets.push(sheet);
+    return sheet;
+  }
+
   function createSheetAt(center) {
     var sz = sheetSizeMeters();
     var halfW = (sz.metersW / 2) / (111320 * Math.cos(center.lat * Math.PI / 180));
@@ -256,18 +463,11 @@
     bounds = snapBounds(bounds, null);
     var id = String.fromCharCode(65 + Math.floor(sheetSeq / 26)) + ((sheetSeq % 26) + 1);
     sheetSeq++;
-    var rect = L.rectangle(bounds, {
-      color: '#FF6B35', weight: 2, fillColor: '#FF6B35', fillOpacity: 0.05, dashArray: '5 4'
-    }).addTo(map);
-    var tag = L.marker(bounds.getNorthWest(), {
-      icon: L.divIcon({ className: '', html: '<div class="sheet-tag">' + id + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }),
-      interactive: false
-    }).addTo(map);
-    var sheet = { id: id, bounds: bounds, rect: rect, tag: tag };
-    attachDrag(sheet);
-    sheets.push(sheet);
+    var sheet = createSheetObject(id, '', bounds);
     selectSheet(sheet.id);
     renderSheetList();
+    saveSheets();
+    if (modalOpen()) rebuildPreview();
     return sheet;
   }
 
@@ -307,9 +507,11 @@
     s.bounds = s.rect.getBounds();
     s.tag.setLatLng(s.bounds.getNorthWest());
     renderSheetList();
+    saveSheets();
+    if (modalOpen()) rebuildPreview();
   });
 
-  /* ============ SELECT / DELETE ============ */
+  /* ============ SELECT / DELETE / RENAME ============ */
   function selectSheet(id) {
     selectedSheetId = id;
     sheets.forEach(function (s) {
@@ -327,19 +529,45 @@
     sheets.splice(idx, 1);
     if (selectedSheetId === id) selectedSheetId = null;
     renderSheetList();
+    saveSheets();
+    if (modalOpen()) rebuildPreview();
   }
 
-  /* ============ RESIZE (format change) ============ */
+  function updateSheetName(id, name, fromExport) {
+    var s = sheets.find(function (x) { return x.id === id; });
+    if (!s) return;
+    s.name = name;
+    s.tag.setIcon(L.divIcon({
+      className: '',
+      html: '<div class="sheet-tag">' + escAttr(sheetLabel(s)) + '</div>',
+      iconSize: [0, 0], iconAnchor: [0, 0]
+    }));
+    /* update sidebar input if present */
+    if (!fromExport) {
+      var sb = document.querySelector('#sheetList .sheet-name-input[data-id="' + id + '"]');
+      if (sb && document.activeElement !== sb) sb.value = s.name;
+    }
+    /* update preview p-id */
+    var pid = document.querySelector('#printGrid .page[data-sheet-id="' + id + '"] .p-id');
+    if (pid) pid.textContent = sheetLabel(s);
+    saveSheets();
+  }
+
+  /* ============ RESIZE ALL ============ */
   function resizeAllSheets() {
     var sz = sheetSizeMeters();
     sheets.forEach(function (s) {
       var c = s.bounds.getCenter();
       var halfW = (sz.metersW / 2) / (111320 * Math.cos(c.lat * Math.PI / 180));
       var halfH = (sz.metersH / 2) / 111320;
-      s.bounds = L.latLngBounds([c.lat - halfH, c.lng - halfW], [c.lat + halfH, c.lng + halfW]);
+      s.bounds = L.latLngBounds(
+        [c.lat - halfH, c.lng - halfW],
+        [c.lat + halfH, c.lng + halfW]
+      );
       s.rect.setBounds(s.bounds);
       s.tag.setLatLng(s.bounds.getNorthWest());
     });
+    saveSheets();
   }
 
   /* ============ SHEET LIST ============ */
@@ -355,18 +583,22 @@
       var c = s.bounds.getCenter();
       return '<div class="sheet-row' + (s.id === selectedSheetId ? ' selected' : '') + '" data-id="' + s.id + '">'
         + '<span class="sid">' + s.id + '</span>'
-        + '<span class="smeta">' + c.lat.toFixed(3) + ', ' + c.lng.toFixed(3) + '</span>'
+        + '<input class="sheet-name-input" data-id="' + s.id + '" value="' + escAttr(s.name || '') + '" placeholder="Page name">'
         + '<button class="del-btn" data-del="' + s.id + '" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
+        + '<div class="sheet-coords">' + c.lat.toFixed(3) + ', ' + c.lng.toFixed(3) + '</div>'
         + '</div>';
     }).join('');
+
     el.querySelectorAll('.sheet-row').forEach(function (row) {
       var id = row.dataset.id;
       row.onclick = function (e) {
-        if (e.target.closest('[data-del]')) return;
+        if (e.target.closest('input, button')) return;
         selectSheet(id);
         var s = sheets.find(function (x) { return x.id === id; });
         if (s) map.fitBounds(s.bounds, { padding: [40, 40] });
       };
+      var inp = row.querySelector('.sheet-name-input');
+      if (inp) inp.oninput = function (e) { updateSheetName(id, e.target.value, false); };
       var del = row.querySelector('[data-del]');
       if (del) del.onclick = function (e) { e.stopPropagation(); deleteSheet(id); };
     });
@@ -374,7 +606,8 @@
 
   /* ============ FORMAT ============ */
   function setFormat(pageSize, orient) {
-    opts.pageSize = pageSize; opts.orient = orient;
+    opts.pageSize = pageSize;
+    opts.orient = orient;
     saveOpts();
     document.getElementById('pageSizeSel').value = opts.pageSize;
     document.getElementById('exPageSize').value = opts.pageSize;
@@ -417,7 +650,7 @@
     return null;
   }
 
-  /* ============ PREVIEW TILE RENDERING ============ */
+  /* ============ TILE MATH ============ */
   function latLngToPixel(lat, lng, zoom) {
     var n = Math.pow(2, zoom);
     return {
@@ -473,24 +706,33 @@
     });
   }
 
+  /* ============ PREVIEW SCALE ============ */
+  function previewScale() {
+    var availW = window.innerWidth - 44 - 360 - 22;
+    var p = PAGE_SIZES[opts.pageSize];
+    var pageWmm = opts.orient === 'portrait' ? p.w : p.h;
+    var pageWpx = pageWmm * PX_PER_MM;
+    var s = (availW - 22) / (2 * pageWpx);
+    return Math.min(0.72, Math.max(0.30, s));
+  }
+
   /* ============ PAGE BUILD ============ */
-  function buildSheetPreview(sheet) {
+  function buildSheetPreview(sheet, scale) {
     var sz = sheetSizeMeters();
-    var pxPerMm = 3.78;
-    var wPx = sz.pageW * pxPerMm;
-    var hPx = sz.pageH * pxPerMm;
+    var wPx = sz.pageW * PX_PER_MM;
+    var hPx = sz.pageH * PX_PER_MM;
 
     var wrap = document.createElement('div');
     wrap.className = 'page-wrap';
-    wrap.style.width = wPx + 'px';
-    wrap.style.height = hPx + 'px';
+    wrap.style.width = (wPx * scale) + 'px';
+    wrap.style.height = (hPx * scale) + 'px';
 
     var page = document.createElement('div');
     page.className = 'page';
+    page.dataset.sheetId = sheet.id;
     page.style.width = sz.pageW + 'mm';
     page.style.height = sz.pageH + 'mm';
-    page.style.position = 'relative';
-    page.style.background = '#fff';
+    page.style.transform = 'scale(' + scale + ')';
 
     var mapDiv = document.createElement('div');
     mapDiv.className = 'page-map';
@@ -499,7 +741,7 @@
 
     var center = sheet.bounds.getCenter();
     var zoom = chooseZoom(center.lat);
-    renderTileGrid(mapDiv, sheet.bounds, zoom, sz.usableW * pxPerMm, sz.usableH * pxPerMm);
+    renderTileGrid(mapDiv, sheet.bounds, zoom, sz.usableW * PX_PER_MM, sz.usableH * PX_PER_MM);
 
     var frame = document.createElement('div');
     frame.className = 'page-frame';
@@ -509,7 +751,9 @@
     ['tl', 'tr', 'bl', 'br'].forEach(function (c) {
       page.insertAdjacentHTML('beforeend', '<div class="p-crop ' + c + '"></div>');
     });
-    page.insertAdjacentHTML('beforeend', '<div class="p-id">' + sheet.id + '</div><div class="p-north">N</div>');
+    page.insertAdjacentHTML('beforeend',
+      '<div class="p-id">' + escAttr(sheetLabel(sheet)) + '</div>'
+      + '<div class="p-north">N</div>');
 
     var foot = document.createElement('div');
     foot.className = 'p-foot';
@@ -518,18 +762,27 @@
       + '<div class="p-coord">' + center.lat.toFixed(4) + ', ' + center.lng.toFixed(4) + '</div>'
       + '</div>'
       + '<div class="p-foot-mid"></div>'
-      + '<div class="p-bar"><i style="width:' + Math.round(sz.usableW * 0.2 * pxPerMm) + 'px"></i><em>approx.</em></div>';
+      + '<div class="p-bar"><i style="width:' + Math.round(sz.usableW * 0.2 * PX_PER_MM) + 'px"></i><em>approx.</em></div>';
     page.appendChild(foot);
 
-    /* glue tabs from actual neighbours */
-    var nbE = findNeighbor(sheet, 'east');
-    var nbW = findNeighbor(sheet, 'west');
-    var nbS = findNeighbor(sheet, 'south');
-    var nbN = findNeighbor(sheet, 'north');
-    if (nbE) page.insertAdjacentHTML('beforeend', '<div class="p-tab p-tab-east">glue → ' + nbE.id + '</div>');
-    if (nbW) page.insertAdjacentHTML('beforeend', '<div class="p-tab p-tab-west">← glue ' + nbW.id + '</div>');
-    if (nbS) page.insertAdjacentHTML('beforeend', '<div class="p-tab p-tab-south">glue ↓ ' + nbS.id + '</div>');
-    if (nbN) page.insertAdjacentHTML('beforeend', '<div class="p-tab p-tab-north">↑ glue ' + nbN.id + '</div>');
+    /* glue tabs inside margin as trapezoids */
+    if (exportOpts.glueTabs && opts.margin >= 4) {
+      var m = opts.margin;
+      var tabV = Math.min(44, sz.usableH * 0.35);
+      var tabH = Math.min(54, sz.usableW * 0.30);
+      var nbE = findNeighbor(sheet, 'east');
+      var nbW = findNeighbor(sheet, 'west');
+      var nbS = findNeighbor(sheet, 'south');
+      var nbN = findNeighbor(sheet, 'north');
+      if (nbE) page.insertAdjacentHTML('beforeend',
+        '<div class="p-tab p-tab-east" style="width:' + m + 'mm;height:' + tabV + 'mm;right:0;top:' + ((sz.pageH - tabV) / 2) + 'mm"><span>' + escAttr(nbE.id) + ' \u2192</span></div>');
+      if (nbW) page.insertAdjacentHTML('beforeend',
+        '<div class="p-tab p-tab-west" style="width:' + m + 'mm;height:' + tabV + 'mm;left:0;top:' + ((sz.pageH - tabV) / 2) + 'mm"><span>\u2190 ' + escAttr(nbW.id) + '</span></div>');
+      if (nbS) page.insertAdjacentHTML('beforeend',
+        '<div class="p-tab p-tab-south" style="height:' + m + 'mm;width:' + tabH + 'mm;bottom:0;left:' + ((sz.pageW - tabH) / 2) + 'mm"><span>\u2193 ' + escAttr(nbS.id) + '</span></div>');
+      if (nbN) page.insertAdjacentHTML('beforeend',
+        '<div class="p-tab p-tab-north" style="height:' + m + 'mm;width:' + tabH + 'mm;top:0;left:' + ((sz.pageW - tabH) / 2) + 'mm"><span>\u2191 ' + escAttr(nbN.id) + '</span></div>');
+    }
 
     wrap.appendChild(page);
     return wrap;
@@ -539,7 +792,7 @@
   function updateFooters() {
     var dateStr = new Date().toISOString().slice(0, 10);
     var text = exportOpts.footerText || '';
-    if (exportOpts.showDate) text += (text ? ' · ' : '') + dateStr;
+    if (exportOpts.showDate) text += (text ? ' \u00b7 ' : '') + dateStr;
     document.querySelectorAll('#printGrid .p-foot-mid').forEach(function (el) { el.textContent = text; });
   }
 
@@ -557,21 +810,35 @@
     updateFooters();
   }
 
+  /* ============ EXPORT PAGE LIST ============ */
+  function renderExportPageList() {
+    var el = document.getElementById('exPageList');
+    if (!sheets.length) { el.innerHTML = '<div class="empty-note">No pages</div>'; return; }
+    el.innerHTML = sheets.map(function (s) {
+      return '<div class="pp-page-row"><span class="sid">' + s.id + '</span>'
+        + '<input class="sheet-name-input" data-page-id="' + s.id + '" value="' + escAttr(s.name || '') + '" placeholder="Page name"></div>';
+    }).join('');
+    el.querySelectorAll('input[data-page-id]').forEach(function (inp) {
+      inp.oninput = function (e) { updateSheetName(inp.dataset.pageId, e.target.value, true); };
+    });
+  }
+
   /* ============ REBUILD + OPEN ============ */
   function rebuildPreview() {
     var grid = document.getElementById('printGrid');
     grid.innerHTML = '';
-    sheets.forEach(function (s) { grid.appendChild(buildSheetPreview(s)); });
+    var scale = previewScale();
+    sheets.forEach(function (s) { grid.appendChild(buildSheetPreview(s, scale)); });
     applyPreviewClasses();
     document.getElementById('printSub').textContent = sheets.length + ' sheet' + (sheets.length === 1 ? '' : 's')
-      + ' · ' + opts.pageSize.toUpperCase() + ' ' + opts.orient + ' · 1:' + opts.scale;
+      + ' \u00b7 ' + opts.pageSize.toUpperCase() + ' ' + opts.orient + ' \u00b7 1:' + opts.scale;
+    renderExportPageList();
     syncExportUI();
   }
 
   function openPrintPreview() {
-    rebuildPreview();
     document.getElementById('printModal').classList.add('open');
-    document.title = 'Aurelia — ' + sheets.length + ' sheets';
+    rebuildPreview();
   }
 
   /* ============ EXPORT PANEL SYNC ============ */
@@ -641,7 +908,12 @@
     document.getElementById(pair[0]).onchange = function (e) {
       exportOpts[pair[1]] = e.target.checked;
       saveExport();
-      applyPreviewClasses();
+      if (pair[1] === 'glueTabs') {
+        /* tabs are structural, need a rebuild */
+        rebuildPreview();
+      } else {
+        applyPreviewClasses();
+      }
     };
   });
   document.getElementById('exFooter').oninput = function (e) {
@@ -654,7 +926,6 @@
   document.getElementById('openPreviewBtn').onclick = openPrintPreview;
   document.getElementById('closePrintModal').onclick = function () {
     document.getElementById('printModal').classList.remove('open');
-    document.title = 'Aurelia — Print';
   };
   function doPrint() { window.print(); }
   document.getElementById('doPrintBtn').onclick = doPrint;
@@ -670,6 +941,7 @@
   syncExportUI();
 
   if (map.getZoom() < 12) map.setZoom(13);
+  loadSheets();
   renderSheetList();
 })();
 </script>
