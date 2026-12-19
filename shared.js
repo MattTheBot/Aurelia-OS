@@ -385,7 +385,7 @@ window.Aurelia = (function () {
         const newMode = btn.dataset.mode;
         if (newMode === mode) return;
         markHomeSeen();
-        if (newMode === 'map') location.href = 'index.html';
+        if (newMode === 'map') location.href = 'map.html';
         else if (newMode === 'print') location.href = 'print.html';
         else if (newMode === 'markup') location.href = 'markup.html';
       };
