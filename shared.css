@@ -581,3 +581,68 @@ input[type=range].plain::-webkit-slider-thumb { -webkit-appearance: none; width:
   border: 0.35mm solid #14161A;
   pointer-events: none;
 }
+/* ============ v0.3.1 additions ============ */
+
+/* print preview: two columns */
+.print-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+}
+.print-export-panel {
+  position: sticky;
+  top: 78px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}
+.pp-title {
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px;
+}
+.pp-section + .pp-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pp-note { font-size: 11px; color: var(--ink-3); line-height: 1.45; margin-top: 8px; }
+
+/* preview visibility toggles */
+.print-grid.hide-id .p-id,
+.print-grid.hide-scale .p-scale,
+.print-grid.hide-coords .p-coord,
+.print-grid.hide-bar .p-bar,
+.print-grid.hide-north .p-north,
+.print-grid.hide-crop .p-crop,
+.print-grid.hide-tabs .p-tab { display: none; }
+
+/* color modes for the map area of each sheet */
+.print-grid.color-gray .page-map { filter: grayscale(1) contrast(1.06); }
+.print-grid.color-bw .page-map { filter: grayscale(1) contrast(1.45) brightness(1.04); }
+
+/* glue tabs: west and north (east/south already exist) */
+.p-tab-west {
+  left: 0; top: 50%; transform: translateY(-50%);
+  width: 5mm; height: 40%; max-height: 40mm;
+  writing-mode: vertical-rl; border-left: 0;
+}
+.p-tab-north {
+  top: 0; left: 50%; transform: translateX(-50%);
+  height: 5mm; width: 40%; max-width: 60mm; border-top: 0;
+}
+
+/* footer middle block (caption + date) */
+.p-foot-mid {
+  flex: 1; text-align: center;
+  font: 500 8px/1.2 var(--font-sans); color: #14161A;
+  padding: 0 2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* sheet list selected state */
+.sheet-row.selected { border-color: var(--orange); background: var(--orange-soft); }
+
+@media print {
+  .print-preview { display: block !important; }
+  .print-export-panel { display: none !important; }
+}
