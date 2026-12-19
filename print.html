@@ -6,6 +6,25 @@
 <title>Aurelia — Print</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="shared.css">
+<style>
+/* ---------- print-mode specific ---------- */
+.sheet-row { cursor: pointer; }
+.sheet-row:hover { background: var(--input-bg); }
+.sheet-row.selected { border-color: var(--orange); background: var(--orange-soft); }
+.sheet-row .sid { flex: 0 0 26px; }
+.sheet-row .del-btn {
+  width: 20px; height: 20px; border: 0; background: transparent;
+  border-radius: 4px; cursor: pointer; color: var(--ink-3);
+  display: grid; place-items: center; margin-left: auto;
+}
+.sheet-row .del-btn:hover { background: var(--line); color: var(--orange-deep); }
+.sheet-tag {
+  background: rgba(255,107,53,.92); color: #fff;
+  font: 600 10px var(--font-mono); padding: 1px 6px; border-radius: 4px;
+  transform: translate(-2px,-18px); box-shadow: 0 2px 4px rgba(0,0,0,.2);
+  white-space: nowrap; pointer-events: none;
+}
+</style>
 </head>
 <body>
 
@@ -36,12 +55,12 @@
 (function () {
   var PANEL_HTML = `
     <div class="side-section">
-      <div class="side-head"><span>Area</span></div>
-      <div class="btn-row">
-        <button class="btn btn-sm btn-primary" id="currentViewBtn" style="flex:1">Use current view</button>
-        <button class="btn btn-sm" id="clearAreaBtn">Clear</button>
+      <div class="side-head"><span>Insert</span></div>
+      <button class="btn btn-primary btn-block" id="insertSheetBtn">+ Insert page</button>
+      <div style="margin-top:8px;font-size:11.5px;color:var(--ink-3);line-height:1.5">
+        A page is placed at the current map centre. Drag it to position it.
+        Drop near another page to snap edges together.
       </div>
-      <div id="areaInfo" style="margin-top:8px;font-size:11.5px;color:var(--ink-3);line-height:1.5">No area set.</div>
     </div>
     <div class="side-section">
       <div class="side-head"><span>Format</span></div>
@@ -66,21 +85,8 @@
           <option value="100000">1:100 000</option>
         </select>
       </div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Layout</span></div>
       <div class="field"><label>Margin — <span id="marginVal" style="font-family:var(--font-mono);font-weight:400;text-transform:none">10 mm</span></label>
         <input type="range" class="plain" id="marginRange" min="0" max="20" step="1" value="10">
-      </div>
-      <div class="field"><label>Overlap — <span id="ovVal" style="font-family:var(--font-mono);font-weight:400;text-transform:none">10%</span></label>
-        <input type="range" class="plain" id="overlapRange" min="0" max="30" step="5" value="10">
-      </div>
-      <div class="field"><label>Glue tabs</label>
-        <label class="ov-row" style="padding:4px 0">
-          <input type="checkbox" id="glueTabsCheck" checked>
-          <span class="ov-toggle"></span>
-          <span class="ov-name">Show fold tabs on internal edges</span>
-        </label>
       </div>
     </div>
     <div class="side-section">
@@ -112,13 +118,21 @@
     legal:   { w: 215.9, h: 355.6 },
     tabloid: { w: 279.4, h: 431.8 }
   };
-  var OPTS_KEY = 'aurelia.print.v2';
+  var OPTS_KEY = 'aurelia.print.v3';
   var opts = Aurelia.load(OPTS_KEY, null) || {
-    pageSize: 'a4', orient: 'portrait', scale: 25000, margin: 10, overlap: 10, glueTabs: true
+    pageSize: 'a4', orient: 'portrait', scale: 25000, margin: 10
   };
   function saveOpts() { Aurelia.save(OPTS_KEY, opts); }
 
-  /* ============ SHEET SIZING ============ */
+  /* ============ STATE ============ */
+  var sheets = [];  /* { id, bounds, rect, tag } */
+  var sheetSeq = 0;
+  var selectedSheetId = null;
+  var draggingSheet = null;
+  var dragStartLatLng = null;
+  var dragStartBounds = null;
+
+  /* ============ SHEET SIZE ============ */
   function sheetSizeMeters() {
     var p = PAGE_SIZES[opts.pageSize];
     var w = opts.orient === 'portrait' ? p.w : p.h;
@@ -133,157 +147,224 @@
     };
   }
 
-  /* ============ SHEET GENERATION ============ */
-  function generateSheets(bounds) {
+  /* ============ CREATE SHEET ============ */
+  function createSheetAt(center) {
     var sz = sheetSizeMeters();
-    var center = bounds.getCenter();
-    var mPerDegLng = 111320 * Math.cos(center.lat * Math.PI / 180);
-    var mPerDegLat = 111320;
-    var sheetW = sz.metersW / mPerDegLng;
-    var sheetH = sz.metersH / mPerDegLat;
-    var ov = opts.overlap / 100;
-    var stepX = sheetW * (1 - ov);
-    var stepY = sheetH * (1 - ov);
-    var cols = Math.max(1, Math.ceil((bounds.getEast() - bounds.getWest() - sheetW * ov) / stepX));
-    var rows = Math.max(1, Math.ceil((bounds.getNorth() - bounds.getSouth() - sheetH * ov) / stepY));
-    var result = [];
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        var nwLat = bounds.getNorth() - r * stepY;
-        var nwLng = bounds.getWest() + c * stepX;
-        var seLat = nwLat - sheetH;
-        var seLng = nwLng + sheetW;
-        result.push({
-          id: String.fromCharCode(65 + r) + (c + 1),
-          row: r, col: c, totalRows: rows, totalCols: cols,
-          bounds: L.latLngBounds([seLat, nwLng], [nwLat, seLng])
-        });
-      }
-    }
-    return result;
-  }
-
-  /* ============ STATE ============ */
-  var areaBounds = null;
-  var areaRect = null;
-  var sheetLayers = [];
-  var sheets = [];
-
-  /* ============ AREA ============ */
-  function setArea(bounds) {
-    if (areaRect) { map.removeLayer(areaRect); areaRect = null; }
-    areaBounds = bounds;
-    if (bounds) {
-      areaRect = L.rectangle(bounds, { color: '#FF6B35', weight: 2, fillOpacity: 0.04, dashArray: '6 4' }).addTo(map);
-    }
-    recompute();
-  }
-  function clearArea() {
-    if (areaRect) { map.removeLayer(areaRect); areaRect = null; }
-    areaBounds = null;
-    sheets = [];
-    clearSheetLayers();
-    updateAreaInfo();
+    var halfW = (sz.metersW / 2) / (111320 * Math.cos(center.lat * Math.PI / 180));
+    var halfH = (sz.metersH / 2) / 111320;
+    var bounds = L.latLngBounds(
+      [center.lat - halfH, center.lng - halfW],
+      [center.lat + halfH, center.lng + halfW]
+    );
+    var id = String.fromCharCode(65 + Math.floor(sheetSeq / 26)) + ((sheetSeq % 26) + 1);
+    sheetSeq++;
+    var rect = L.rectangle(bounds, {
+      color: '#FF6B35', weight: 2, fillColor: '#FF6B35', fillOpacity: 0.05,
+      dashArray: '5 4'
+    }).addTo(map);
+    var tag = L.marker(bounds.getNorthWest(), {
+      icon: L.divIcon({ className: '', html: '<div class="sheet-tag">' + id + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }),
+      interactive: false
+    }).addTo(map);
+    var sheet = { id: id, bounds: bounds, rect: rect, tag: tag };
+    attachDrag(sheet);
+    sheets.push(sheet);
+    selectSheet(sheet.id);
     renderSheetList();
+    return sheet;
   }
 
-  function clearSheetLayers() {
-    sheetLayers.forEach(function (l) { map.removeLayer(l); });
-    sheetLayers = [];
-  }
-  function renderSheetLayers() {
-    clearSheetLayers();
-    sheets.forEach(function (s) {
-      var r = L.rectangle(s.bounds, { color: '#FF6B35', weight: 1, fillOpacity: 0.02, dashArray: '2 4' }).addTo(map);
-      var lbl = L.marker(s.bounds.getNorthWest(), {
-        icon: L.divIcon({
-          className: '',
-          html: '<div style="background:rgba(255,107,53,.9);color:#fff;font:600 10px var(--font-mono);padding:1px 5px;border-radius:4px;transform:translate(-2px,-18px);box-shadow:0 2px 4px rgba(0,0,0,.2)">' + s.id + '</div>',
-          iconSize: [0, 0], iconAnchor: [0, 0]
-        }),
-        interactive: false
-      }).addTo(map);
-      sheetLayers.push(r);
-      sheetLayers.push(lbl);
+  /* ============ DRAG ============ */
+  function attachDrag(sheet) {
+    sheet.rect.on('mousedown', function (e) {
+      if (e.originalEvent.button !== 0) return;
+      L.DomEvent.stopPropagation(e.originalEvent);
+      draggingSheet = sheet;
+      dragStartLatLng = e.latlng;
+      dragStartBounds = sheet.bounds;
+      map.dragging.disable();
+      map.getContainer().style.cursor = 'grabbing';
+      selectSheet(sheet.id);
     });
   }
 
-  /* ============ RECOMPUTE ============ */
-  function recompute() {
-    if (!areaBounds) {
-      sheets = [];
-      clearSheetLayers();
-      updateAreaInfo();
-      renderSheetList();
-      return;
+  map.on('mousemove', function (e) {
+    if (!draggingSheet) return;
+    var dLat = e.latlng.lat - dragStartLatLng.lat;
+    var dLng = e.latlng.lng - dragStartLatLng.lng;
+    var newBounds = L.latLngBounds(
+      [dragStartBounds.getSouth() + dLat, dragStartBounds.getWest() + dLng],
+      [dragStartBounds.getNorth() + dLat, dragStartBounds.getEast() + dLng]
+    );
+    draggingSheet.rect.setBounds(newBounds);
+    draggingSheet.tag.setLatLng(newBounds.getNorthWest());
+  });
+
+  map.on('mouseup', function () {
+    if (!draggingSheet) return;
+    var s = draggingSheet;
+    draggingSheet = null;
+    map.dragging.enable();
+    map.getContainer().style.cursor = '';
+    snapSheet(s);
+    s.bounds = s.rect.getBounds();
+    s.tag.setLatLng(s.bounds.getNorthWest());
+    renderSheetList();
+  });
+
+  /* ============ SNAP ============ */
+  function snapSheet(sheet) {
+    var thresholdPx = 14;
+    var b = sheet.bounds;
+    var w = b.getEast() - b.getWest();
+    var h = b.getNorth() - b.getSouth();
+    var snapped = false;
+
+    sheets.forEach(function (other) {
+      if (other === sheet) return;
+      var ob = other.bounds;
+
+      /* overlap checks to know which edges are candidates */
+      var overlapX = Math.min(b.getEast(), ob.getEast()) - Math.max(b.getWest(), ob.getWest());
+      var overlapY = Math.min(b.getNorth(), ob.getNorth()) - Math.max(b.getSouth(), ob.getSouth());
+
+      /* sheet north → other south */
+      if (overlapX > 0) {
+        var p1 = map.latLngToContainerPoint([b.getNorth(), b.getCenter().lng]);
+        var p2 = map.latLngToContainerPoint([ob.getSouth(), ob.getCenter().lng]);
+        if (Math.abs(p1.y - p2.y) < thresholdPx) {
+          var newNorth = ob.getSouth();
+          var newSouth = newNorth - h;
+          b = L.latLngBounds([newSouth, b.getWest()], [newNorth, b.getEast()]);
+          snapped = true;
+        }
+      }
+
+      /* sheet south → other north */
+      if (overlapX > 0) {
+        var p3 = map.latLngToContainerPoint([b.getSouth(), b.getCenter().lng]);
+        var p4 = map.latLngToContainerPoint([ob.getNorth(), ob.getCenter().lng]);
+        if (Math.abs(p3.y - p4.y) < thresholdPx) {
+          var newSouth2 = ob.getNorth();
+          var newNorth2 = newSouth2 + h;
+          b = L.latLngBounds([newSouth2, b.getWest()], [newNorth2, b.getEast()]);
+          snapped = true;
+        }
+      }
+
+      /* sheet west → other east */
+      if (overlapY > 0) {
+        var p5 = map.latLngToContainerPoint([b.getCenter().lat, b.getWest()]);
+        var p6 = map.latLngToContainerPoint([ob.getCenter().lat, ob.getEast()]);
+        if (Math.abs(p5.x - p6.x) < thresholdPx) {
+          var newWest = ob.getEast();
+          var newEast = newWest + w;
+          b = L.latLngBounds([b.getSouth(), newWest], [b.getNorth(), newEast]);
+          snapped = true;
+        }
+      }
+
+      /* sheet east → other west */
+      if (overlapY > 0) {
+        var p7 = map.latLngToContainerPoint([b.getCenter().lat, b.getEast()]);
+        var p8 = map.latLngToContainerPoint([ob.getCenter().lat, ob.getWest()]);
+        if (Math.abs(p7.x - p8.x) < thresholdPx) {
+          var newEast2 = ob.getWest();
+          var newWest2 = newEast2 - w;
+          b = L.latLngBounds([b.getSouth(), newWest2], [b.getNorth(), newEast2]);
+          snapped = true;
+        }
+      }
+    });
+
+    if (snapped) {
+      sheet.rect.setBounds(b);
+      sheet.tag.setLatLng(b.getNorthWest());
+      sheet.bounds = b;
     }
-    sheets = generateSheets(areaBounds);
-    renderSheetLayers();
-    updateAreaInfo();
+  }
+
+  /* ============ SELECT / DELETE ============ */
+  function selectSheet(id) {
+    selectedSheetId = id;
+    sheets.forEach(function (s) {
+      s.rect.setStyle({ weight: s.id === id ? 3 : 2, fillOpacity: s.id === id ? 0.1 : 0.05 });
+    });
     renderSheetList();
   }
 
-  function updateAreaInfo() {
-    var el = document.getElementById('areaInfo');
-    if (!areaBounds) { el.textContent = 'No area set.'; return; }
-    var sw = areaBounds.getSouthWest(), ne = areaBounds.getNorthEast();
-    var n = sheets.length;
-    var warn = n > 40 ? ' <span style="color:var(--orange-deep);font-weight:600">(too many)</span>' : '';
-    el.innerHTML = 'Bounds: ' + sw.lat.toFixed(3) + ', ' + sw.lng.toFixed(3) + ' → ' + ne.lat.toFixed(3) + ', ' + ne.lng.toFixed(3)
-      + '<br>' + n + ' sheet' + (n === 1 ? '' : 's') + warn;
+  function deleteSheet(id) {
+    var idx = sheets.findIndex(function (s) { return s.id === id; });
+    if (idx < 0) return;
+    var s = sheets[idx];
+    map.removeLayer(s.rect);
+    map.removeLayer(s.tag);
+    sheets.splice(idx, 1);
+    if (selectedSheetId === id) selectedSheetId = null;
+    renderSheetList();
   }
 
+  /* ============ SHEET LIST ============ */
   function renderSheetList() {
     var el = document.getElementById('sheetList');
     document.getElementById('sheetCount').textContent = sheets.length;
     document.getElementById('openPreviewBtn').disabled = sheets.length === 0;
-    if (!sheets.length) { el.innerHTML = '<div class="empty-note">Select an area to generate sheets.</div>'; return; }
-    var max = 40;
-    var shown = sheets.slice(0, max);
-    el.innerHTML = shown.map(function (s) {
+    if (!sheets.length) {
+      el.innerHTML = '<div class="empty-note">No sheets yet. Click + Insert page.</div>';
+      return;
+    }
+    el.innerHTML = sheets.map(function (s) {
       var c = s.bounds.getCenter();
-      return '<div class="sheet-row"><span class="sid">' + s.id + '</span><span class="smeta">' + c.lat.toFixed(3) + ', ' + c.lng.toFixed(3) + '</span></div>';
-    }).join('') + (sheets.length > max ? '<div class="empty-note">+' + (sheets.length - max) + ' more</div>' : '');
+      return '<div class="sheet-row' + (s.id === selectedSheetId ? ' selected' : '') + '" data-id="' + s.id + '">'
+        + '<span class="sid">' + s.id + '</span>'
+        + '<span class="smeta">' + c.lat.toFixed(3) + ', ' + c.lng.toFixed(3) + '</span>'
+        + '<button class="del-btn" data-del="' + s.id + '" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
+        + '</div>';
+    }).join('');
+    el.querySelectorAll('.sheet-row').forEach(function (row) {
+      var id = row.dataset.id;
+      row.onclick = function (e) {
+        if (e.target.closest('[data-del]')) return;
+        selectSheet(id);
+        var s = sheets.find(function (x) { return x.id === id; });
+        if (s) map.fitBounds(s.bounds, { padding: [40, 40] });
+      };
+      var del = row.querySelector('[data-del]');
+      if (del) del.onclick = function (e) { e.stopPropagation(); deleteSheet(id); };
+    });
   }
 
   /* ============ WIRE UI ============ */
-  document.getElementById('currentViewBtn').onclick = function () { setArea(map.getBounds()); };
-  document.getElementById('clearAreaBtn').onclick = clearArea;
+  document.getElementById('insertSheetBtn').onclick = function () {
+    createSheetAt(map.getCenter());
+  };
 
   document.getElementById('pageSizeSel').value = opts.pageSize;
-  document.getElementById('pageSizeSel').onchange = function (e) { opts.pageSize = e.target.value; saveOpts(); recompute(); };
+  document.getElementById('pageSizeSel').onchange = function (e) {
+    opts.pageSize = e.target.value; saveOpts();
+    /* resize existing sheets is not automatic; new sheets will use the new size */
+  };
 
   document.querySelectorAll('#orientSeg button').forEach(function (btn) {
     if (btn.dataset.v === opts.orient) btn.classList.add('on'); else btn.classList.remove('on');
     btn.onclick = function () {
       opts.orient = btn.dataset.v;
       document.querySelectorAll('#orientSeg button').forEach(function (b) { b.classList.toggle('on', b === btn); });
-      saveOpts(); recompute();
+      saveOpts();
     };
   });
 
   document.getElementById('scaleSel').value = opts.scale;
-  document.getElementById('scaleSel').onchange = function (e) { opts.scale = parseInt(e.target.value, 10); saveOpts(); recompute(); };
+  document.getElementById('scaleSel').onchange = function (e) {
+    opts.scale = parseInt(e.target.value, 10); saveOpts();
+  };
 
   document.getElementById('marginRange').value = opts.margin;
   document.getElementById('marginVal').textContent = opts.margin + ' mm';
   document.getElementById('marginRange').oninput = function (e) {
     opts.margin = parseInt(e.target.value, 10);
     document.getElementById('marginVal').textContent = opts.margin + ' mm';
-    saveOpts(); recompute();
-  };
-
-  document.getElementById('overlapRange').value = opts.overlap;
-  document.getElementById('ovVal').textContent = opts.overlap + '%';
-  document.getElementById('overlapRange').oninput = function (e) {
-    opts.overlap = parseInt(e.target.value, 10);
-    document.getElementById('ovVal').textContent = opts.overlap + '%';
-    saveOpts(); recompute();
-  };
-
-  document.getElementById('glueTabsCheck').checked = !!opts.glueTabs;
-  document.getElementById('glueTabsCheck').onchange = function (e) {
-    opts.glueTabs = e.target.checked; saveOpts();
+    saveOpts();
   };
 
   /* ============ PREVIEW ============ */
@@ -381,24 +462,6 @@
       + '<div class="p-foot"><div><div class="p-scale">1:' + (opts.scale / 1000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' 000</div><div class="p-coord">' + center.lat.toFixed(4) + ', ' + center.lng.toFixed(4) + '</div></div>'
       + '<div class="p-bar"><i style="width:' + Math.round(sz.usableW * 0.2 * pxPerMm) + 'px"></i><em>approx.</em></div></div>');
 
-    /* glue tabs */
-    if (opts.glueTabs && opts.margin >= 5) {
-      if (sheet.col < sheet.totalCols - 1) {
-        var east = document.createElement('div');
-        east.className = 'p-tab p-tab-east';
-        var nextEast = sheet.id.replace(/(\d+)$/, function (m, n) { return parseInt(n, 10) + 1; });
-        east.textContent = 'glue → ' + nextEast;
-        page.appendChild(east);
-      }
-      if (sheet.row < sheet.totalRows - 1) {
-        var south = document.createElement('div');
-        south.className = 'p-tab p-tab-south';
-        var nextSouth = sheet.id.replace(/^([A-Z]+)/, function (m) { return String.fromCharCode(m.charCodeAt(m.length - 1) + 1); });
-        south.textContent = 'glue ↓ ' + nextSouth;
-        page.appendChild(south);
-      }
-    }
-
     wrap.appendChild(page);
     return wrap;
   }
@@ -417,7 +480,6 @@
 
   /* ============ INIT ============ */
   if (map.getZoom() < 12) map.setZoom(13);
-  setArea(map.getBounds());
 })();
 </script>
 </body>
