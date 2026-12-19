@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aurelia — Map</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<title>Aurelia</title>
 <link rel="stylesheet" href="shared.css">
 </head>
 <body>
@@ -16,333 +15,65 @@
 </div></div>
 
 <div class="home" id="home"><div class="home-inner">
-  <div class="home-brand"><div class="home-mark" id="homeMark"></div><h1>Aurelia</h1><p>a personal map workspace</p></div>
+  <div class="home-brand">
+    <div class="home-mark" id="homeMark"></div>
+    <h1>Aurelia</h1>
+    <p>a personal map workspace</p>
+  </div>
   <div class="home-search">
     <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <input id="homeSearch" placeholder="Search places, addresses, coordinates..." autocomplete="off" autofocus>
     <div class="home-search-results" id="homeSearchResults"></div>
   </div>
   <div class="home-modes">
-    <button class="mode-card" data-mode="map"><svg viewBox="0 0 24 24" fill="none"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.8"/></svg><div class="mode-card-title">Map</div><div class="mode-card-sub">explore &amp; layers</div></button>
-    <button class="mode-card" data-mode="print"><svg viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><div class="mode-card-title">Print</div><div class="mode-card-sub">A4 sheets, tiled</div></button>
-    <button class="mode-card" data-mode="markup" disabled style="opacity:.4"><svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="mode-card-title">Markup</div><div class="mode-card-sub">coming soon</div></button>
+    <button class="mode-card" data-mode="map">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.8"/></svg>
+      <div class="mode-card-title">Map</div><div class="mode-card-sub">explore &amp; layers</div>
+    </button>
+    <button class="mode-card" data-mode="print">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <div class="mode-card-title">Print</div><div class="mode-card-sub">A4 sheets, tiled</div>
+    </button>
+    <button class="mode-card" data-mode="markup" disabled style="opacity:.4">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="mode-card-title">Markup</div><div class="mode-card-sub">coming soon</div>
+    </button>
   </div>
   <button class="home-skip" id="homeSkip">Skip to map</button>
 </div></div>
 
-<div id="topbar"></div>
-<div class="app">
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="stage">
-    <div id="map"></div>
-    <div class="coords" id="coords">—</div>
-    <div class="attribution-bar" id="attributionBar"></div>
-  </main>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shared.js"></script>
 <script>
 (function () {
   document.getElementById('loadingMark').innerHTML = Aurelia.LOGO_MARK;
   document.getElementById('homeMark').innerHTML = Aurelia.LOGO_MARK;
 
-  var skipHome = Aurelia.shouldSkipHome();
-
-  var PANEL_HTML = `
-    <div class="side-section">
-      <div class="side-head"><span>Presets</span></div>
-      <div class="preset-bar" id="presetBar"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Layers <span class="count" id="layerCount">0</span></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>
-      <div id="layerList"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Overlays</span></div>
-      <div id="overlayList"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Markers <span class="count" id="markerCount">0</span></span><button class="linkbtn" id="addMarkerBtn">+ Place</button></div>
-      <div id="markerList"></div>
-    </div>`;
-
-  Aurelia.boot({ mode: 'map', search: true, panelHtml: PANEL_HTML, onSettingsChange: function () { renderLayerList(); renderOverlayList(); } });
-
-  var ms = Aurelia.getMapState();
-  var map = L.map('map', { center: ms.center, zoom: ms.zoom, zoomControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 0.5 });
-  L.control.zoom({ position: 'bottomright' }).addTo(map);
-  L.control.scale({ position: 'bottomright', imperial: Aurelia.getSettings().units === 'imperial' }).addTo(map);
-
-  Aurelia.bindStackToMap(map, 'attributionBar');
-  Aurelia.bindMarkersToMap(map, { onClick: function (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 13)); } });
-
-  map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
-  map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
-
-  /* ---------- layer list ---------- */
-  function renderLayerList() {
-    var el = document.getElementById('layerList');
-    var stack = Aurelia.getStack();
-    document.getElementById('layerCount').textContent = stack.length;
-    if (!stack.length) { el.innerHTML = '<div class="empty-note">No layers. Click + Add to start.</div>'; return; }
-    el.innerHTML = stack.map(function (entry) {
-      var item = Aurelia.getCatalogItem(entry.id);
-      if (!item) return '';
-      return '<div class="lc" data-id="' + entry.id + '" draggable="true">'
-        + '<div class="lc-top">'
-        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>'
-        + '<span class="lc-swatch" style="background:' + item.swatch + '"></span>'
-        + '<span class="lc-name">' + item.name + '</span>'
-        + '<button class="lc-remove" data-act="del" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
-        + '</div>'
-        + '<div class="lc-body">'
-        + '<div class="lc-ctl"><span class="lc-lbl">Opacity</span><input type="range" min="0" max="1" step="0.05" value="' + entry.opacity + '" data-act="opacity"><span class="lc-val">' + Math.round(entry.opacity * 100) + '%</span></div>'
-        + '<div class="lc-ctl"><span class="lc-lbl">Blend</span><select class="lc-select" data-act="blend">'
-        + ['normal', 'multiply', 'screen', 'darken', 'lighten', 'overlay'].map(function (b) { return '<option value="' + b + '"' + (entry.blend === b ? ' selected' : '') + '>' + b + '</option>'; }).join('')
-        + '</select></div>'
-        + '</div></div>';
-    }).join('');
-
-    el.querySelectorAll('.lc').forEach(function (card) {
-      var id = card.dataset.id;
-      card.querySelector('[data-act="eye"]').onclick = function (e) {
-        e.stopPropagation();
-        var entry = Aurelia.getStack().find(function (x) { return x.id === id; });
-        if (!entry) return;
-        Aurelia.stackUpdate(id, { visible: !entry.visible });
-        renderLayerList();
-      };
-      card.querySelector('[data-act="del"]').onclick = function (e) {
-        e.stopPropagation();
-        Aurelia.stackRemove(id);
-        renderLayerList();
-      };
-      card.querySelector('[data-act="opacity"]').oninput = function (e) {
-        Aurelia.stackUpdate(id, { opacity: parseFloat(e.target.value) });
-        e.target.closest('.lc-ctl').querySelector('.lc-val').textContent = Math.round(e.target.value * 100) + '%';
-      };
-      card.querySelector('[data-act="blend"]').onchange = function (e) {
-        Aurelia.stackUpdate(id, { blend: e.target.value });
-      };
-      /* dragstart — prevent when target is interactive */
-      card.addEventListener('dragstart', function (e) {
-        var t = e.target;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' ||
-            (t.closest && t.closest('input, select, button')))) {
-          e.preventDefault();
-          return;
-        }
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', id);
-        window.__dragId = id;
-      });
-      card.addEventListener('dragover', function (e) {
-        e.preventDefault();
-        var dragId = window.__dragId;
-        if (!dragId || dragId === id) return;
-        var rect = card.getBoundingClientRect();
-        var above = e.clientY < rect.top + rect.height / 2;
-        card.style.borderTopColor = above ? 'var(--orange)' : '';
-        card.style.borderBottomColor = above ? '' : 'var(--orange)';
-      });
-      card.addEventListener('dragleave', function () {
-        card.style.borderTopColor = '';
-        card.style.borderBottomColor = '';
-      });
-      card.addEventListener('drop', function (e) {
-        e.preventDefault();
-        var dragId = window.__dragId;
-        if (!dragId || dragId === id) return;
-        var rect = card.getBoundingClientRect();
-        var above = e.clientY < rect.top + rect.height / 2;
-        var order = Aurelia.getStack().map(function (s) { return s.id; });
-        order = order.filter(function (x) { return x !== dragId; });
-        var targetIdx = order.indexOf(id);
-        order.splice(above ? targetIdx : targetIdx + 1, 0, dragId);
-        Aurelia.stackReorder(order);
-        renderLayerList();
-        window.__dragId = null;
-      });
-    });
-  }
-
-  /* ---------- overlays ---------- */
-  function renderOverlayList() {
-    var el = document.getElementById('overlayList');
-    var stack = Aurelia.getStack();
-    var enabledGroups = Aurelia.getSettings().enabledGroups;
-    if (!enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlay group disabled in settings.</div>'; return; }
-    var items = Aurelia.CATALOG.overlays.items;
-    el.innerHTML = items.map(function (item) {
-      var on = stack.some(function (e) { return e.id === item.id; });
-      return '<label class="ov-row"><input type="checkbox" data-id="' + item.id + '"' + (on ? ' checked' : '') + '><span class="ov-toggle"></span><span class="swatch" style="background:' + item.swatch + '"></span><span class="ov-name">' + item.name + '</span></label>';
-    }).join('');
-    el.querySelectorAll('input[data-id]').forEach(function (cb) {
-      cb.onchange = function () {
-        if (cb.checked) Aurelia.stackAdd(cb.dataset.id);
-        else Aurelia.stackRemove(cb.dataset.id);
-        renderLayerList();
-      };
-    });
-  }
-
-  /* ---------- markers ---------- */
-  function renderMarkerList() {
-    var el = document.getElementById('markerList');
-    var markers = Aurelia.getMarkers();
-    document.getElementById('markerCount').textContent = markers.length;
-    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place, then click on the map.</div>'; return; }
-    el.innerHTML = markers.map(function (m) {
-      return '<div class="mk-row" data-id="' + m.id + '"><span class="mk-dot"></span><span class="mk-name">' + (m.name || 'Marker') + '</span>'
-        + '<button class="icon-btn" data-act="zoom" title="Zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
-        + '<button class="icon-btn" data-act="del" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
-    }).join('');
-    el.querySelectorAll('.mk-row').forEach(function (row) {
-      var id = row.dataset.id;
-      row.querySelector('[data-act="zoom"]').onclick = function () {
-        var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
-        if (m) map.setView([m.lat, m.lng], Math.max(map.getZoom(), 14));
-      };
-      row.querySelector('[data-act="del"]').onclick = function () {
-        Aurelia.markersRemove(id);
-        renderMarkerList();
-      };
-    });
-  }
-
-  /* ---------- presets ---------- */
-  function renderPresetBar() {
-    var bar = document.getElementById('presetBar');
-    var all = Aurelia.BUILTIN_PRESETS.concat(Aurelia.getUserPresets());
-    bar.innerHTML = '';
-    all.forEach(function (p) {
-      var chip = document.createElement('button');
-      chip.className = 'preset-chip';
-      chip.textContent = p.name;
-      chip.onclick = function () {
-        Aurelia.setStack(p.stack.map(function (e) { return Object.assign({}, e); }));
-        renderLayerList(); renderOverlayList();
-      };
-      if (String(p.id).indexOf('custom-') === 0) {
-        chip.oncontextmenu = function (e) {
-          e.preventDefault();
-          if (!confirm('Delete preset "' + p.name + '"?')) return;
-          Aurelia.deleteUserPreset(p.id);
-          renderPresetBar();
-        };
-      }
-      bar.appendChild(chip);
-    });
-    var addBtn = document.createElement('button');
-    addBtn.className = 'preset-add';
-    addBtn.textContent = '+ Save';
-    addBtn.onclick = function () {
-      var name = prompt('Preset name:');
-      if (!name) return;
-      Aurelia.saveUserPreset({ id: 'custom-' + Date.now(), name: name.trim(), stack: Aurelia.getStack().map(function (e) { return Object.assign({}, e); }) });
-      renderPresetBar();
-    };
-    bar.appendChild(addBtn);
-  }
-
-  /* ---------- add layer picker ---------- */
-  document.getElementById('addLayerBtn').onclick = function () {
-    var m = document.createElement('div');
-    m.className = 'modal open';
-    var s = Aurelia.getSettings();
-    var html = '<div class="modal-card"><div class="modal-head"><h2>Add layer</h2><button class="icon-btn" data-close><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div><div class="modal-body">';
-    Object.entries(Aurelia.CATALOG).forEach(function (pair) {
-      var key = pair[0], group = pair[1];
-      if (!s.enabledGroups[key]) return;
-      var inStack = new Set(Aurelia.getStack().map(function (e) { return e.id; }));
-      var items = group.items.filter(function (i) { return !inStack.has(i.id); });
-      if (!items.length) return;
-      html += '<div class="cat-group"><div class="cat-group-name">' + group.name + '</div>';
-      items.forEach(function (item) {
-        html += '<div class="cat-row" data-id="' + item.id + '"><span class="swatch" style="background:' + item.swatch + '"></span><span class="cat-name">' + item.name + '</span><button class="cat-btn">+</button></div>';
-      });
-      html += '</div>';
-    });
-    html += '</div></div>';
-    m.innerHTML = html;
-    document.body.appendChild(m);
-    m.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = function () { m.remove(); }; });
-    m.onclick = function (e) { if (e.target === m) m.remove(); };
-    m.querySelectorAll('.cat-row').forEach(function (row) {
-      row.onclick = function () {
-        Aurelia.stackAdd(row.dataset.id);
-        m.remove();
-        renderLayerList(); renderOverlayList();
-      };
-    });
-  };
-
-  /* ---------- add marker ---------- */
-  document.getElementById('addMarkerBtn').onclick = function () {
-    Aurelia.toast('Click on the map to place a marker');
-    map.once('click', function (e) {
-      var name = prompt('Marker name:', 'Marker ' + (Aurelia.getMarkers().length + 1));
-      if (name === null) return;
-      Aurelia.markersAdd({ lat: e.latlng.lat, lng: e.latlng.lng, name: name || 'Marker' });
-      renderMarkerList();
-    });
-  };
-
-  /* ---------- home dismiss ---------- */
-  function dismissHome() {
-    Aurelia.markHomeSeen();
-    var h = document.getElementById('home');
-    if (!h || h.classList.contains('done')) return;
-    h.classList.add('done');
-    setTimeout(function () { if (h.parentNode) h.remove(); }, 500);
-  }
-  document.getElementById('homeSkip').onclick = dismissHome;
-  document.getElementById('home').addEventListener('click', function (e) { if (e.target.id === 'home') dismissHome(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dismissHome(); });
   document.querySelectorAll('.home-modes .mode-card').forEach(function (card) {
     if (card.disabled) return;
     card.onclick = function () {
-      var mode = card.dataset.mode;
-      dismissHome();
-      if (mode === 'print') setTimeout(function () { location.href = 'print.html'; }, 200);
+      var m = card.dataset.mode;
+      if (m === 'map') location.href = 'map.html';
+      else if (m === 'print') location.href = 'print.html';
     };
   });
+  document.getElementById('homeSkip').onclick = function () { location.href = 'map.html'; };
 
-  /* ---------- search ---------- */
-  var pinMarker = null;
-  function flyToResult(r) {
-    map.flyTo([r.lat, r.lng], 14, { duration: 1.2 });
-    if (pinMarker) map.removeLayer(pinMarker);
-    pinMarker = L.marker([r.lat, r.lng]).addTo(map);
-  }
-  Aurelia.bindSearch(document.getElementById('topbarSearch'), document.getElementById('topbarSearchResults'), flyToResult);
-  Aurelia.bindSearch(document.getElementById('homeSearch'), document.getElementById('homeSearchResults'), function (r) { dismissHome(); flyToResult(r); });
+  Aurelia.bindSearch(
+    document.getElementById('homeSearch'),
+    document.getElementById('homeSearchResults'),
+    function (r) {
+      Aurelia.saveMapState({ lat: r.lat, lng: r.lng }, 14);
+      location.href = 'map.html';
+    }
+  );
 
-  /* ---------- init ---------- */
-  renderLayerList();
-  renderOverlayList();
-  renderMarkerList();
-  renderPresetBar();
-
-  /* ---------- skip home if already seen ---------- */
-  if (skipHome) {
-    var h = document.getElementById('home');
-    if (h && h.parentNode) h.parentNode.removeChild(h);
-  }
-
-  /* ---------- loading fade ---------- */
   window.addEventListener('load', function () {
     setTimeout(function () {
-      document.getElementById('loading').classList.add('done');
-      setTimeout(function () { var l = document.getElementById('loading'); if (l && l.parentNode) l.parentNode.removeChild(l); }, 600);
-      if (!skipHome) {
-        setTimeout(function () {
-          var hs = document.getElementById('homeSearch');
-          if (hs) hs.focus();
-        }, 100);
-      }
-    }, skipHome ? 300 : 1300);
+      var l = document.getElementById('loading');
+      if (l) { l.classList.add('done'); setTimeout(function () { if (l.parentNode) l.parentNode.removeChild(l); }, 600); }
+      var hs = document.getElementById('homeSearch');
+      if (hs) setTimeout(function () { hs.focus(); }, 150);
+    }, 1300);
   });
 })();
 </script>
