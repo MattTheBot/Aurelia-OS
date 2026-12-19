@@ -3,7 +3,7 @@
    ============================================================ */
 
 window.Aurelia = (function () {
-  /* ---------- storage helpers ---------- */
+  /* ---------- storage ---------- */
   function load(key, fallback) {
     try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch (e) {}
     return fallback;
@@ -11,6 +11,16 @@ window.Aurelia = (function () {
   function save(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
+  function sessionLoad(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function sessionSave(key, val) {
+    try { sessionStorage.setItem(key, val); } catch (e) {}
+  }
+
+  /* ---------- home-seen flag ---------- */
+  function shouldSkipHome() { return sessionLoad('aurelia.seenHome') === '1'; }
+  function markHomeSeen() { sessionSave('aurelia.seenHome', '1'); }
 
   /* ============ SETTINGS ============ */
   const SETTINGS_KEY = 'aurelia.settings.v2';
@@ -29,7 +39,7 @@ window.Aurelia = (function () {
     document.documentElement.style.setProperty('--ui-scale', scale);
   }
 
-  /* ============ CATALOG ============ */
+  /* ============ CATALOG — keyless only ============ */
   const CATALOG = {
     standard: { name: 'Standard', items: [
       { id: 'light-base', name: 'Light — No Labels', maxZoom: 16, swatch: 'linear-gradient(135deg,#f4f4f2,#dcdcdc)',
@@ -114,13 +124,9 @@ window.Aurelia = (function () {
 
   const ALL_ITEMS = [];
   Object.entries(CATALOG).forEach(([groupKey, g]) => {
-    g.items.forEach(i => ALL_ITEMS.push({ ...i, group: groupKey }));
+    g.items.forEach(i => ALL_ITEMS.push(Object.assign({}, i, { group: groupKey })));
   });
   function getCatalogItem(id) { return ALL_ITEMS.find(i => i.id === id) || null; }
-  function getGroupForItem(id) {
-    const it = getCatalogItem(id);
-    return it ? it.group : null;
-  }
 
   /* ============ STACK STATE ============ */
   const STACK_KEY = 'aurelia.stack.v2';
@@ -150,9 +156,7 @@ window.Aurelia = (function () {
     s.push({ id, visible: true, opacity: 1, blend: 'normal' });
     setStack(s);
   }
-  function stackRemove(id) {
-    setStack(getStack().filter(e => e.id !== id));
-  }
+  function stackRemove(id) { setStack(getStack().filter(e => e.id !== id)); }
   function stackUpdate(id, patch) {
     const s = getStack();
     const idx = s.findIndex(e => e.id === id);
@@ -163,14 +167,12 @@ window.Aurelia = (function () {
   function stackReorder(order) {
     const s = getStack();
     const map = Object.fromEntries(s.map(e => [e.id, e]));
-    const next = order.map(id => map[id]).filter(Boolean);
-    setStack(next);
+    setStack(order.map(id => map[id]).filter(Boolean));
   }
 
   /* ============ MARKERS ============ */
   const MARKERS_KEY = 'aurelia.markers.v2';
   const markerSubs = [];
-
   function getMarkers() { return load(MARKERS_KEY, []) || []; }
   function setMarkers(m) {
     save(MARKERS_KEY, m);
@@ -194,9 +196,7 @@ window.Aurelia = (function () {
     m[idx] = Object.assign({}, m[idx], patch);
     setMarkers(m);
   }
-  function markersRemove(id) {
-    setMarkers(getMarkers().filter(x => x.id !== id));
-  }
+  function markersRemove(id) { setMarkers(getMarkers().filter(x => x.id !== id)); }
 
   /* ============ PRESETS ============ */
   const PRESETS_KEY = 'aurelia.presets.v2';
@@ -235,7 +235,7 @@ window.Aurelia = (function () {
   function getMapState() {
     const s = load(MAP_KEY, null);
     if (s && Array.isArray(s.center) && typeof s.zoom === 'number') return s;
-    return { center: [47.6, 15.0], zoom: 8 };
+    return { center: [47.6, 15.0], zoom: 13 };
   }
   function saveMapState(center, zoom) {
     save(MAP_KEY, { center: [center.lat, center.lng], zoom });
@@ -305,7 +305,7 @@ window.Aurelia = (function () {
             btn.onclick = () => {
               resultsEl.classList.remove('open');
               inputEl.value = btn.dataset.name.split(',')[0];
-              onSelect({ lat: +btn.dataset.lat, lng: +btn.dataset.lon || +btn.dataset.lng, name: btn.dataset.name });
+              onSelect({ lat: +btn.dataset.lat, lng: +btn.dataset.lng, name: btn.dataset.name });
             };
           });
         }).catch(() => {});
@@ -371,7 +371,7 @@ window.Aurelia = (function () {
             <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
             <span>Print</span>
           </button>
-          <button class="mode-tab${mode === 'markup' ? ' on' : ''}" data-mode="markup">
+          <button class="mode-tab mode-tab-disabled" data-mode="markup" disabled>
             <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Markup</span>
           </button>
@@ -380,9 +380,11 @@ window.Aurelia = (function () {
       <div class="sidebar-scroll" id="sidebarScroll">${panelHtml}</div>`;
     el.querySelector('#sidebarCollapse').onclick = () => el.classList.toggle('collapsed');
     el.querySelectorAll('.mode-tab').forEach(btn => {
+      if (btn.disabled) return;
       btn.onclick = () => {
         const newMode = btn.dataset.mode;
         if (newMode === mode) return;
+        markHomeSeen();
         if (newMode === 'map') location.href = 'index.html';
         else if (newMode === 'print') location.href = 'print.html';
         else if (newMode === 'markup') location.href = 'markup.html';
@@ -451,9 +453,8 @@ window.Aurelia = (function () {
         if (!ids.has(id)) { map.removeLayer(m); markersMap.delete(id); }
       }
       markers.forEach(m => {
-        if (markersMap.has(m.id)) {
-          markersMap.get(m.id).setLatLng([m.lat, m.lng]);
-        } else {
+        if (markersMap.has(m.id)) markersMap.get(m.id).setLatLng([m.lat, m.lng]);
+        else {
           const lm = L.marker([m.lat, m.lng], {
             icon: L.divIcon({ className: '', html: '<div class="mk-pin"></div>', iconSize: [14, 14], iconAnchor: [7, 7] })
           });
@@ -520,12 +521,9 @@ window.Aurelia = (function () {
     };
   }
 
-  /* ============ INIT ============ */
-  applySettings();
-
   /* ============ BOOT ============ */
+  applySettings();
   function boot(opts) {
-    /* opts: { mode, search, panelHtml, onSettingsChange } */
     mountTopbar({ search: opts.search });
     const scrollEl = mountSidebar(opts.mode, opts.panelHtml || '');
     window.__aureliaOnSettingsChange = opts.onSettingsChange || null;
@@ -534,12 +532,14 @@ window.Aurelia = (function () {
 
   return {
     boot, mountTopbar, mountSidebar, openSettings, toast, bindSearch, searchPlaces, fmtCoord,
-    LOGO_MARK, CATALOG, getCatalogItem, getGroupForItem,
+    LOGO_MARK, CATALOG, getCatalogItem,
     getSettings, saveSettings, applySettings,
     getStack, setStack, stackSubscribe, stackAdd, stackRemove, stackUpdate, stackReorder,
     getMarkers, setMarkers, markersSubscribe, markersAdd, markersUpdate, markersRemove,
     BUILTIN_PRESETS, getUserPresets, saveUserPreset, deleteUserPreset,
     getMapState, saveMapState,
-    bindStackToMap, bindMarkersToMap
+    bindStackToMap, bindMarkersToMap,
+    shouldSkipHome, markHomeSeen,
+    load, save
   };
 })();
