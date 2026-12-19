@@ -16,11 +16,7 @@
 </div></div>
 
 <div class="home" id="home"><div class="home-inner">
-  <div class="home-brand">
-    <div class="home-mark" id="homeMark"></div>
-    <h1>Aurelia</h1>
-    <p>a personal map workspace</p>
-  </div>
+  <div class="home-brand"><div class="home-mark" id="homeMark"></div><h1>Aurelia</h1><p>a personal map workspace</p></div>
   <div class="home-search">
     <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <input id="homeSearch" placeholder="Search places, addresses, coordinates..." autocomplete="off" autofocus>
@@ -29,7 +25,7 @@
   <div class="home-modes">
     <button class="mode-card" data-mode="map"><svg viewBox="0 0 24 24" fill="none"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.8"/></svg><div class="mode-card-title">Map</div><div class="mode-card-sub">explore &amp; layers</div></button>
     <button class="mode-card" data-mode="print"><svg viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><div class="mode-card-title">Print</div><div class="mode-card-sub">A4 sheets, tiled</div></button>
-    <button class="mode-card" data-mode="markup"><svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="mode-card-title">Markup</div><div class="mode-card-sub">lock an area, annotate</div></button>
+    <button class="mode-card" data-mode="markup" disabled style="opacity:.4"><svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="mode-card-title">Markup</div><div class="mode-card-sub">coming soon</div></button>
   </div>
   <button class="home-skip" id="homeSkip">Skip to map</button>
 </div></div>
@@ -51,16 +47,15 @@
   document.getElementById('loadingMark').innerHTML = Aurelia.LOGO_MARK;
   document.getElementById('homeMark').innerHTML = Aurelia.LOGO_MARK;
 
+  var skipHome = Aurelia.shouldSkipHome();
+
   var PANEL_HTML = `
     <div class="side-section">
       <div class="side-head"><span>Presets</span></div>
       <div class="preset-bar" id="presetBar"></div>
     </div>
     <div class="side-section">
-      <div class="side-head">
-        <span>Layers <span class="count" id="layerCount">0</span></span>
-        <button class="linkbtn" id="addLayerBtn">+ Add</button>
-      </div>
+      <div class="side-head"><span>Layers <span class="count" id="layerCount">0</span></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>
       <div id="layerList"></div>
     </div>
     <div class="side-section">
@@ -68,30 +63,24 @@
       <div id="overlayList"></div>
     </div>
     <div class="side-section">
-      <div class="side-head">
-        <span>Markers <span class="count" id="markerCount">0</span></span>
-        <button class="linkbtn" id="addMarkerBtn">+ Place</button>
-      </div>
+      <div class="side-head"><span>Markers <span class="count" id="markerCount">0</span></span><button class="linkbtn" id="addMarkerBtn">+ Place</button></div>
       <div id="markerList"></div>
     </div>`;
 
-  Aurelia.boot({ mode: 'map', search: true, panelHtml: PANEL_HTML, onSettingsChange: () => { renderLayerList(); renderOverlayList(); } });
+  Aurelia.boot({ mode: 'map', search: true, panelHtml: PANEL_HTML, onSettingsChange: function () { renderLayerList(); renderOverlayList(); } });
 
-  /* Map */
   var ms = Aurelia.getMapState();
   var map = L.map('map', { center: ms.center, zoom: ms.zoom, zoomControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 0.5 });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.control.scale({ position: 'bottomright', imperial: Aurelia.getSettings().units === 'imperial' }).addTo(map);
 
   Aurelia.bindStackToMap(map, 'attributionBar');
-  Aurelia.bindMarkersToMap(map, {
-    onClick: function (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 13)); }
-  });
+  Aurelia.bindMarkersToMap(map, { onClick: function (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 13)); } });
 
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
 
-  /* ---------- Layer list ---------- */
+  /* ---------- layer list ---------- */
   function renderLayerList() {
     var el = document.getElementById('layerList');
     var stack = Aurelia.getStack();
@@ -102,7 +91,7 @@
       if (!item) return '';
       return '<div class="lc" data-id="' + entry.id + '" draggable="true">'
         + '<div class="lc-top">'
-        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle visibility"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>'
+        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>'
         + '<span class="lc-swatch" style="background:' + item.swatch + '"></span>'
         + '<span class="lc-name">' + item.name + '</span>'
         + '<button class="lc-remove" data-act="del" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
@@ -136,7 +125,14 @@
       card.querySelector('[data-act="blend"]').onchange = function (e) {
         Aurelia.stackUpdate(id, { blend: e.target.value });
       };
+      /* dragstart — prevent when target is interactive */
       card.addEventListener('dragstart', function (e) {
+        var t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' ||
+            (t.closest && t.closest('input, select, button')))) {
+          e.preventDefault();
+          return;
+        }
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', id);
         window.__dragId = id;
@@ -171,12 +167,12 @@
     });
   }
 
-  /* ---------- Overlays ---------- */
+  /* ---------- overlays ---------- */
   function renderOverlayList() {
     var el = document.getElementById('overlayList');
     var stack = Aurelia.getStack();
     var enabledGroups = Aurelia.getSettings().enabledGroups;
-    if (!enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlay group is disabled in settings.</div>'; return; }
+    if (!enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlay group disabled in settings.</div>'; return; }
     var items = Aurelia.CATALOG.overlays.items;
     el.innerHTML = items.map(function (item) {
       var on = stack.some(function (e) { return e.id === item.id; });
@@ -191,7 +187,7 @@
     });
   }
 
-  /* ---------- Markers ---------- */
+  /* ---------- markers ---------- */
   function renderMarkerList() {
     var el = document.getElementById('markerList');
     var markers = Aurelia.getMarkers();
@@ -215,7 +211,7 @@
     });
   }
 
-  /* ---------- Presets ---------- */
+  /* ---------- presets ---------- */
   function renderPresetBar() {
     var bar = document.getElementById('presetBar');
     var all = Aurelia.BUILTIN_PRESETS.concat(Aurelia.getUserPresets());
@@ -250,7 +246,7 @@
     bar.appendChild(addBtn);
   }
 
-  /* ---------- Add layer picker ---------- */
+  /* ---------- add layer picker ---------- */
   document.getElementById('addLayerBtn').onclick = function () {
     var m = document.createElement('div');
     m.className = 'modal open';
@@ -282,7 +278,7 @@
     });
   };
 
-  /* ---------- Add marker ---------- */
+  /* ---------- add marker ---------- */
   document.getElementById('addMarkerBtn').onclick = function () {
     Aurelia.toast('Click on the map to place a marker');
     map.once('click', function (e) {
@@ -293,26 +289,27 @@
     });
   };
 
-  /* ---------- Home dismiss ---------- */
+  /* ---------- home dismiss ---------- */
   function dismissHome() {
+    Aurelia.markHomeSeen();
     var h = document.getElementById('home');
     if (!h || h.classList.contains('done')) return;
     h.classList.add('done');
-    setTimeout(function () { h.remove(); }, 500);
+    setTimeout(function () { if (h.parentNode) h.remove(); }, 500);
   }
   document.getElementById('homeSkip').onclick = dismissHome;
   document.getElementById('home').addEventListener('click', function (e) { if (e.target.id === 'home') dismissHome(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dismissHome(); });
   document.querySelectorAll('.home-modes .mode-card').forEach(function (card) {
+    if (card.disabled) return;
     card.onclick = function () {
       var mode = card.dataset.mode;
       dismissHome();
       if (mode === 'print') setTimeout(function () { location.href = 'print.html'; }, 200);
-      else if (mode === 'markup') setTimeout(function () { location.href = 'markup.html'; }, 200);
     };
   });
 
-  /* ---------- Search ---------- */
+  /* ---------- search ---------- */
   var pinMarker = null;
   function flyToResult(r) {
     map.flyTo([r.lat, r.lng], 14, { duration: 1.2 });
@@ -322,23 +319,30 @@
   Aurelia.bindSearch(document.getElementById('topbarSearch'), document.getElementById('topbarSearchResults'), flyToResult);
   Aurelia.bindSearch(document.getElementById('homeSearch'), document.getElementById('homeSearchResults'), function (r) { dismissHome(); flyToResult(r); });
 
-  /* ---------- Init ---------- */
+  /* ---------- init ---------- */
   renderLayerList();
   renderOverlayList();
   renderMarkerList();
   renderPresetBar();
 
-  /* ---------- Loading fade ---------- */
+  /* ---------- skip home if already seen ---------- */
+  if (skipHome) {
+    var h = document.getElementById('home');
+    if (h && h.parentNode) h.parentNode.removeChild(h);
+  }
+
+  /* ---------- loading fade ---------- */
   window.addEventListener('load', function () {
     setTimeout(function () {
       document.getElementById('loading').classList.add('done');
-      setTimeout(function () { var l = document.getElementById('loading'); if (l) l.remove(); }, 600);
-      setTimeout(function () {
-        var hs = document.getElementById('homeSearch');
-        var home = document.getElementById('home');
-        if (hs && home && !home.classList.contains('done')) hs.focus();
-      }, 100);
-    }, 1300);
+      setTimeout(function () { var l = document.getElementById('loading'); if (l && l.parentNode) l.parentNode.removeChild(l); }, 600);
+      if (!skipHome) {
+        setTimeout(function () {
+          var hs = document.getElementById('homeSearch');
+          if (hs) hs.focus();
+        }, 100);
+      }
+    }, skipHome ? 300 : 1300);
   });
 })();
 </script>
