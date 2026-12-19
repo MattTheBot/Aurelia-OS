@@ -544,3 +544,40 @@ input[type=range].plain::-webkit-slider-thumb { -webkit-appearance: none; width:
   :root { --sidebar-w: 260px; }
   .logo-text { display: none; }
 }
+/* ============ disabled mode tab ============ */
+.mode-tab-disabled {
+  opacity: .38;
+  cursor: default;
+  pointer-events: none;
+}
+.sidebar.collapsed .mode-tab-disabled { opacity: .25; }
+
+/* ============ print sheet glue tabs (preview) ============ */
+.p-tab {
+  position: absolute;
+  background: rgba(255,107,53,.12);
+  border: 0.25mm dashed #FF6B35;
+  color: #E8551F;
+  font: 600 6.5px/1 var(--font-sans);
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+.p-tab-east {
+  right: 0; top: 50%; transform: translateY(-50%);
+  width: 5mm; height: 40%; max-height: 40mm;
+  writing-mode: vertical-rl;
+  border-right: 0;
+}
+.p-tab-south {
+  bottom: 0; left: 50%; transform: translateX(-50%);
+  height: 5mm; width: 40%; max-width: 60mm;
+  border-bottom: 0;
+}
+
+/* ============ print sheet frame (replaces old inset border) ============ */
+.page-frame {
+  position: absolute;
+  border: 0.35mm solid #14161A;
+  pointer-events: none;
+}
