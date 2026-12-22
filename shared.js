@@ -1,16 +1,28 @@
 /* ============================================================
-   AURELIA — shared state, chrome, catalog (v0.3)
+   AURELIA — shared state, chrome, catalog (v0.4)
    ============================================================ */
 
 window.Aurelia = (function () {
-  /* ---------- storage ---------- */
-  function load(key, fallback) {
-    try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch (e) {}
-    return fallback;
-  }
-  function save(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
-  }
+  /* ---------- storage adapter (localStorage now, Firestore-ready) ---------- */
+  const Storage = {
+    get(key, fallback) {
+      try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch (e) {}
+      return fallback;
+    },
+    set(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    },
+    remove(key) { try { localStorage.removeItem(key); } catch (e) {} },
+    keys() {
+      try { return Object.keys(localStorage).filter(k => k.indexOf('aurelia.') === 0); } catch (e) { return []; }
+    },
+    clear() {
+      this.keys().forEach(k => this.remove(k));
+    }
+  };
+
+  function load(key, fallback) { return Storage.get(key, fallback); }
+  function save(key, val) { Storage.set(key, val); }
 
   /* ============ SETTINGS ============ */
   const SETTINGS_KEY = 'aurelia.settings.v3';
@@ -30,7 +42,6 @@ window.Aurelia = (function () {
   }
 
   /* ============ CATALOG ============ */
-  /* maxNativeZoom = server's highest zoom. maxZoom = display ceiling. Between them, tiles overzoom. */
   const CATALOG = {
     standard: { name: 'Standard', items: [
       { id: 'light-base', name: 'Light — No Labels', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#f4f4f2,#dcdcdc)',
@@ -119,7 +130,7 @@ window.Aurelia = (function () {
   });
   function getCatalogItem(id) { return ALL_ITEMS.find(i => i.id === id) || null; }
 
-  /* ============ STACK STATE ============ */
+  /* ============ STACK STATE (Map mode live) ============ */
   const STACK_KEY = 'aurelia.stack.v3';
   const DEFAULT_STACK = [
     { id: 'light-base', visible: true, opacity: 1,    blend: 'normal' },
@@ -163,103 +174,6 @@ window.Aurelia = (function () {
     setStack(order.map(id => map[id]).filter(Boolean));
   }
 
-  /* ============ MARKERS ============ */
-  const MARKERS_KEY = 'aurelia.markers.v3';
-  const markerSubs = [];
-  function getMarkers() { return load(MARKERS_KEY, []) || []; }
-  function setMarkers(m) {
-    save(MARKERS_KEY, m);
-    markerSubs.forEach(fn => { try { fn(m); } catch (e) {} });
-  }
-  function markersSubscribe(fn) {
-    markerSubs.push(fn);
-    return () => { const i = markerSubs.indexOf(fn); if (i >= 0) markerSubs.splice(i, 1); };
-  }
-  function markersAdd(marker) {
-    const m = getMarkers();
-    if (!marker.id) marker.id = 'mk-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-    m.push(marker);
-    setMarkers(m);
-    return marker;
-  }
-  function markersUpdate(id, patch) {
-    const m = getMarkers();
-    const idx = m.findIndex(x => x.id === id);
-    if (idx < 0) return;
-    m[idx] = Object.assign({}, m[idx], patch);
-    setMarkers(m);
-  }
-  function markersRemove(id) { setMarkers(getMarkers().filter(x => x.id !== id)); }
-
-  /* ============ LINES ============ */
-  const LINES_KEY = 'aurelia.lines.v1';
-  const lineSubs = [];
-  function getLines() { return load(LINES_KEY, []) || []; }
-  function setLines(l) {
-    save(LINES_KEY, l);
-    lineSubs.forEach(fn => { try { fn(l); } catch (e) {} });
-  }
-  function linesSubscribe(fn) {
-    lineSubs.push(fn);
-    return () => { const i = lineSubs.indexOf(fn); if (i >= 0) lineSubs.splice(i, 1); };
-  }
-  function linesAdd(line) {
-    const l = getLines();
-    if (!line.id) line.id = 'ln-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-    l.push(line);
-    setLines(l);
-    return line;
-  }
-  function linesUpdate(id, patch) {
-    const l = getLines();
-    const idx = l.findIndex(x => x.id === id);
-    if (idx < 0) return;
-    l[idx] = Object.assign({}, l[idx], patch);
-    setLines(l);
-  }
-  function linesRemove(id) { setLines(getLines().filter(x => x.id !== id)); }
-
-  /* ============ POLYGONS ============ */
-  const POLYGONS_KEY = 'aurelia.polygons.v1';
-  const polygonSubs = [];
-  function getPolygons() { return load(POLYGONS_KEY, []) || []; }
-  function setPolygons(p) {
-    save(POLYGONS_KEY, p);
-    polygonSubs.forEach(fn => { try { fn(p); } catch (e) {} });
-  }
-  function polygonsSubscribe(fn) {
-    polygonSubs.push(fn);
-    return () => { const i = polygonSubs.indexOf(fn); if (i >= 0) polygonSubs.splice(i, 1); };
-  }
-  function polygonsAdd(poly) {
-    const p = getPolygons();
-    if (!poly.id) poly.id = 'pg-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-    p.push(poly);
-    setPolygons(p);
-    return poly;
-  }
-  function polygonsUpdate(id, patch) {
-    const p = getPolygons();
-    const idx = p.findIndex(x => x.id === id);
-    if (idx < 0) return;
-    p[idx] = Object.assign({}, p[idx], patch);
-    setPolygons(p);
-  }
-  function polygonsRemove(id) { setPolygons(getPolygons().filter(x => x.id !== id)); }
-
-  /* ============ REGION ============ */
-  const REGION_KEY = 'aurelia.region.v1';
-  const regionSubs = [];
-  function getRegion() { return load(REGION_KEY, null); }
-  function setRegion(r) {
-    save(REGION_KEY, r);
-    regionSubs.forEach(fn => { try { fn(r); } catch (e) {} });
-  }
-  function regionSubscribe(fn) {
-    regionSubs.push(fn);
-    return () => { const i = regionSubs.indexOf(fn); if (i >= 0) regionSubs.splice(i, 1); };
-  }
-
   /* ============ PRESETS ============ */
   const PRESETS_KEY = 'aurelia.presets.v3';
   const BUILTIN_PRESETS = [
@@ -291,6 +205,194 @@ window.Aurelia = (function () {
   function deleteUserPreset(id) {
     save(PRESETS_KEY, getUserPresets().filter(p => p.id !== id));
   }
+
+  /* ============ MODE CONFIGS (decoupled) ============ */
+  const MODECFG_KEY = 'aurelia.modeConfigs.v1';
+  function getModeConfig(mode) {
+    const cfgs = load(MODECFG_KEY, {}) || {};
+    return cfgs[mode] || null;
+  }
+  function setModeConfig(mode, presetId) {
+    const cfgs = load(MODECFG_KEY, {}) || {};
+    cfgs[mode] = presetId || null;
+    save(MODECFG_KEY, cfgs);
+  }
+  function getModeStack(mode) {
+    if (mode === 'map') return getStack();
+    const pid = getModeConfig(mode);
+    if (pid) {
+      const all = BUILTIN_PRESETS.concat(getUserPresets());
+      const p = all.find(x => x.id === pid);
+      if (p) return p.stack;
+    }
+    return DEFAULT_STACK.slice();
+  }
+  function getPresetById(id) {
+    const all = BUILTIN_PRESETS.concat(getUserPresets());
+    return all.find(p => p.id === id) || null;
+  }
+
+  /* ============ MARKERS ============ */
+  const MARKERS_KEY = 'aurelia.markers.v3';
+  const markerSubs = [];
+  const MARKER_COLORS = ['#1A1A18', '#B91C1C', '#1D4ED8', '#047857', '#7C3AED', '#C2410C'];
+  function getMarkers() {
+    return (load(MARKERS_KEY, []) || []).map(m => Object.assign({
+      shape: 'square', color: '#1A1A18', note: '', image: null
+    }, m));
+  }
+  function setMarkers(m) {
+    save(MARKERS_KEY, m);
+    markerSubs.forEach(fn => { try { fn(m); } catch (e) {} });
+  }
+  function markersSubscribe(fn) {
+    markerSubs.push(fn);
+    return () => { const i = markerSubs.indexOf(fn); if (i >= 0) markerSubs.splice(i, 1); };
+  }
+  function markersAdd(marker) {
+    const m = getMarkers();
+    if (!marker.id) marker.id = 'mk-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    marker.shape = marker.shape || 'square';
+    marker.color = marker.color || '#1A1A18';
+    marker.note = marker.note || '';
+    marker.image = marker.image || null;
+    m.push(marker);
+    setMarkers(m);
+    return marker;
+  }
+  function markersUpdate(id, patch) {
+    const m = getMarkers();
+    const idx = m.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    m[idx] = Object.assign({}, m[idx], patch);
+    setMarkers(m);
+  }
+  function markersRemove(id) { setMarkers(getMarkers().filter(x => x.id !== id)); }
+
+  /* ============ LINES ============ */
+  const LINES_KEY = 'aurelia.lines.v1';
+  const lineSubs = [];
+  function getLines() {
+    return (load(LINES_KEY, []) || []).map(l => Object.assign({
+      color: '#1A1A18', width: 2.5, pattern: 'solid',
+      lineType: 'straight', snappedTo: {}, closed: false, name: ''
+    }, l));
+  }
+  function setLines(l) {
+    save(LINES_KEY, l);
+    lineSubs.forEach(fn => { try { fn(l); } catch (e) {} });
+  }
+  function linesSubscribe(fn) {
+    lineSubs.push(fn);
+    return () => { const i = lineSubs.indexOf(fn); if (i >= 0) lineSubs.splice(i, 1); };
+  }
+  function linesAdd(line) {
+    const l = getLines();
+    if (!line.id) line.id = 'ln-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    line.color = line.color || '#1A1A18';
+    line.width = line.width || 2.5;
+    line.pattern = line.pattern || 'solid';
+    line.lineType = line.lineType || 'straight';
+    line.snappedTo = line.snappedTo || {};
+    l.push(line);
+    setLines(l);
+    return line;
+  }
+  function linesUpdate(id, patch) {
+    const l = getLines();
+    const idx = l.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    l[idx] = Object.assign({}, l[idx], patch);
+    setLines(l);
+  }
+  function linesRemove(id) { setLines(getLines().filter(x => x.id !== id)); }
+
+  /* ============ POLYGONS ============ */
+  const POLYGONS_KEY = 'aurelia.polygons.v1';
+  const polygonSubs = [];
+  function getPolygons() {
+    return (load(POLYGONS_KEY, []) || []).map(p => Object.assign({
+      strokeColor: '#1A1A18', strokeWidth: 1.8, strokePattern: 'solid',
+      fillColor: '#1A1A18', fillOpacity: 0.12,
+      fusion: false, fusionA: '#1D4ED8', fusionB: '#C2410C',
+      snappedTo: {}, name: ''
+    }, p));
+  }
+  function setPolygons(p) {
+    save(POLYGONS_KEY, p);
+    polygonSubs.forEach(fn => { try { fn(p); } catch (e) {} });
+  }
+  function polygonsSubscribe(fn) {
+    polygonSubs.push(fn);
+    return () => { const i = polygonSubs.indexOf(fn); if (i >= 0) polygonSubs.splice(i, 1); };
+  }
+  function polygonsAdd(poly) {
+    const p = getPolygons();
+    if (!poly.id) poly.id = 'pg-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    poly.strokeColor = poly.strokeColor || '#1A1A18';
+    poly.strokeWidth = poly.strokeWidth || 1.8;
+    poly.strokePattern = poly.strokePattern || 'solid';
+    poly.fillColor = poly.fillColor || '#1A1A18';
+    poly.fillOpacity = poly.fillOpacity != null ? poly.fillOpacity : 0.12;
+    poly.snappedTo = poly.snappedTo || {};
+    p.push(poly);
+    setPolygons(p);
+    return poly;
+  }
+  function polygonsUpdate(id, patch) {
+    const p = getPolygons();
+    const idx = p.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    p[idx] = Object.assign({}, p[idx], patch);
+    setPolygons(p);
+  }
+  function polygonsRemove(id) { setPolygons(getPolygons().filter(x => x.id !== id)); }
+
+  /* ============ REGION ============ */
+  const REGION_KEY = 'aurelia.region.v1';
+  const regionSubs = [];
+  function getRegion() { return load(REGION_KEY, null); }
+  function setRegion(r) {
+    if (r === null) Storage.remove(REGION_KEY);
+    else save(REGION_KEY, r);
+    regionSubs.forEach(fn => { try { fn(r); } catch (e) {} });
+  }
+  function regionSubscribe(fn) {
+    regionSubs.push(fn);
+    return () => { const i = regionSubs.indexOf(fn); if (i >= 0) regionSubs.splice(i, 1); };
+  }
+
+  /* ============ SAVED MARKUPS ============ */
+  const SAVED_MARKUPS_KEY = 'aurelia.savedMarkups.v1';
+  function getSavedMarkups() { return load(SAVED_MARKUPS_KEY, []) || []; }
+  function saveMarkupArtifact(artifact) {
+    const list = getSavedMarkups();
+    if (!artifact.id) artifact.id = 'sm-' + Date.now();
+    artifact.createdAt = artifact.createdAt || new Date().toISOString();
+    list.push(artifact);
+    save(SAVED_MARKUPS_KEY, list);
+    return artifact;
+  }
+  function deleteSavedMarkup(id) {
+    save(SAVED_MARKUPS_KEY, getSavedMarkups().filter(x => x.id !== id));
+  }
+  function getSavedMarkup(id) { return getSavedMarkups().find(x => x.id === id) || null; }
+
+  /* ============ SAVED SHEETS ============ */
+  const SAVED_SHEETS_KEY = 'aurelia.savedSheets.v1';
+  function getSavedSheets() { return load(SAVED_SHEETS_KEY, []) || []; }
+  function saveSheetsArtifact(artifact) {
+    const list = getSavedSheets();
+    if (!artifact.id) artifact.id = 'ss-' + Date.now();
+    artifact.createdAt = artifact.createdAt || new Date().toISOString();
+    list.push(artifact);
+    save(SAVED_SHEETS_KEY, list);
+    return artifact;
+  }
+  function deleteSavedSheets(id) {
+    save(SAVED_SHEETS_KEY, getSavedSheets().filter(x => x.id !== id));
+  }
+  function getSavedSheetsById(id) { return getSavedSheets().find(x => x.id === id) || null; }
 
   /* ============ MAP STATE ============ */
   const MAP_KEY = 'aurelia.mapstate.v3';
@@ -331,6 +433,28 @@ window.Aurelia = (function () {
     }
     const ns = lat >= 0 ? 'N' : 'S', ew = lng >= 0 ? 'E' : 'W';
     return Math.abs(lat).toFixed(4) + '° ' + ns + ' · ' + Math.abs(lng).toFixed(4) + '° ' + ew;
+  }
+
+  /* ============ MARKER ICON RENDERING ============ */
+  function markerIcon(marker) {
+    var shape = marker.shape || 'square';
+    var color = marker.color || '#1A1A18';
+    if (shape === 'pin') {
+      var svg = '<svg width="24" height="32" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">'
+        + '<path d="M12 1 C5.4 1 0 6.4 0 13 C0 22 12 31 12 31 S24 22 24 13 C24 6.4 18.6 1 12 1 Z M12 17 A5 5 0 1 1 12 7 A5 5 0 0 1 12 17 Z" fill="' + color + '" stroke="#fff" stroke-width="1.5" fill-rule="evenodd"/>'
+        + '</svg>';
+      return L.divIcon({ className: '', html: '<div style="width:24px;height:32px">' + svg + '</div>', iconSize: [24, 32], iconAnchor: [12, 31] });
+    }
+    if (shape === 'dot') {
+      return L.divIcon({ className: '', html: '<div class="mk-pin dot" style="background:' + color + ';box-shadow:0 0 0 1.5px ' + color + ',0 2px 6px rgba(0,0,0,.3)"></div>', iconSize: [0, 0], iconAnchor: [0, 0] });
+    }
+    if (shape === 'triangle') {
+      return L.divIcon({ className: '', html: '<div class="mk-pin triangle" style="border-bottom-color:' + color + '"></div>', iconSize: [0, 0], iconAnchor: [0, 0] });
+    }
+    if (shape === 'photo') {
+      return L.divIcon({ className: '', html: '<div class="mk-pin photo" style="background:' + color + ';box-shadow:0 0 0 1.5px ' + color + ',0 2px 6px rgba(0,0,0,.3)">▣</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
+    }
+    return L.divIcon({ className: '', html: '<div class="mk-pin square" style="background:' + color + ';box-shadow:0 0 0 1.5px ' + color + ',0 2px 6px rgba(0,0,0,.3)"></div>', iconSize: [0, 0], iconAnchor: [0, 0] });
   }
 
   /* ============ SEARCH ============ */
@@ -416,10 +540,16 @@ window.Aurelia = (function () {
     return el.querySelector('.topbar');
   }
 
-  /* ============ SIDEBAR ============ */
+  /* ============ SIDEBAR (with Library tab) ============ */
   function mountSidebar(mode, panelHtml) {
     const el = document.getElementById('sidebar');
     if (!el) return null;
+    const modes = [
+      { id: 'map', label: 'Map', href: 'map.html', icon: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.7"/>' },
+      { id: 'print', label: 'Print', href: 'print.html', icon: '<path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>' },
+      { id: 'markup', label: 'Markup', href: 'markup.html', icon: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' },
+      { id: 'library', label: 'Library', href: 'library.html', icon: '<rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M9 3v18" stroke="currentColor" stroke-width="1.7"/>' }
+    ];
     el.innerHTML = `
       <div class="sidebar-top">
         <div class="sidebar-top-row">
@@ -429,36 +559,18 @@ window.Aurelia = (function () {
           </button>
         </div>
         <nav class="mode-tabs">
-          <button class="mode-tab${mode === 'map' ? ' on' : ''}" data-mode="map">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.7"/></svg>
-            <span>Map</span>
-          </button>
-          <button class="mode-tab${mode === 'print' ? ' on' : ''}" data-mode="print">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-            <span>Print</span>
-          </button>
-          <button class="mode-tab${mode === 'markup' ? ' on' : ''}" data-mode="markup">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Markup</span>
-          </button>
+          ${modes.map(m => '<a class="mode-tab' + (m.id === mode ? ' on' : '') + '" href="' + m.href + '">'
+            + '<svg viewBox="0 0 24 24" fill="none">' + m.icon + '</svg>'
+            + '<span>' + m.label + '</span></a>').join('')}
         </nav>
       </div>
       <div class="sidebar-scroll" id="sidebarScroll">${panelHtml}</div>`;
     el.querySelector('#sidebarCollapse').onclick = () => el.classList.toggle('collapsed');
-    el.querySelectorAll('.mode-tab').forEach(btn => {
-      btn.onclick = () => {
-        const newMode = btn.dataset.mode;
-        if (newMode === mode) return;
-        if (newMode === 'map') location.href = 'map.html';
-        else if (newMode === 'print') location.href = 'print.html';
-        else if (newMode === 'markup') location.href = 'markup.html';
-      };
-    });
     return el.querySelector('#sidebarScroll');
   }
 
-  /* ============ BIND STACK ============ */
-  function bindStackToMap(map, attributionBarId) {
+  /* ============ BIND STACK TO MAP (with optional stack override) ============ */
+  function bindStackToMap(map, attributionBarId, stackOverride) {
     const layers = new Map();
     function apply(stack) {
       const ids = new Set(stack.map(e => e.id));
@@ -507,35 +619,43 @@ window.Aurelia = (function () {
         }
       }
     }
-    stackSubscribe(apply);
-    apply(getStack());
-    return {
-      getLayer: (id) => layers.get(id) || null
-    };
+    if (!stackOverride) {
+      stackSubscribe(apply);
+      apply(getStack());
+    } else {
+      apply(stackOverride);
+    }
+    return { getLayer: (id) => layers.get(id) || null, apply: apply };
   }
 
-  /* ============ BIND MARKERS ============ */
+  /* ============ BIND MARKERS (with drag support) ============ */
   function bindMarkersToMap(map, opts) {
     opts = opts || {};
     const markersMap = new Map();
     function apply(markers) {
       const ids = new Set(markers.map(m => m.id));
-      for (const [id, m] of Array.from(markersMap.entries())) {
-        if (!ids.has(id)) { map.removeLayer(m); markersMap.delete(id); }
+      for (const [id, rec] of Array.from(markersMap.entries())) {
+        if (!ids.has(id)) { map.removeLayer(rec.layer); markersMap.delete(id); }
       }
       markers.forEach(m => {
-        if (markersMap.has(m.id)) markersMap.get(m.id).setLatLng([m.lat, m.lng]);
-        else {
+        if (markersMap.has(m.id)) {
+          const rec = markersMap.get(m.id);
+          rec.layer.setLatLng([m.lat, m.lng]);
+          rec.layer.setIcon(markerIcon(m));
+        } else {
           const lm = L.marker([m.lat, m.lng], {
-            icon: L.divIcon({
-              className: '',
-              html: '<div class="mk-pin"></div>',
-              iconSize: [14, 14], iconAnchor: [7, 7]
-            })
+            icon: markerIcon(m),
+            draggable: opts.draggable !== false
           });
           if (opts.onClick) lm.on('click', () => opts.onClick(m));
+          if (opts.onDragEnd) {
+            lm.on('dragend', (e) => {
+              const ll = e.target.getLatLng();
+              opts.onDragEnd(m, { lat: ll.lat, lng: ll.lng });
+            });
+          }
           lm.addTo(map);
-          markersMap.set(m.id, lm);
+          markersMap.set(m.id, { layer: lm, marker: m });
         }
       });
     }
@@ -544,7 +664,33 @@ window.Aurelia = (function () {
     return { all: () => markersMap };
   }
 
-  /* ============ BIND LINES ============ */
+  /* ============ BIND LINES (styles, spline, construction) ============ */
+  function patternDashArray(pattern) {
+    switch (pattern) {
+      case 'dotted': return '2 5';
+      case 'dashed': return '8 6';
+      case 'dashdot': return '10 4 2 4';
+      default: return null;
+    }
+  }
+  function catmullRom(pts, samples) {
+    if (pts.length < 3) return pts;
+    var result = [];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)];
+      var p1 = pts[i];
+      var p2 = pts[i + 1];
+      var p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (var j = 0; j < samples; j++) {
+        var t = j / samples, t2 = t * t, t3 = t2 * t;
+        var lat = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2*p0[0] - 5*p1[0] + 4*p2[0] - p3[0]) * t2 + (-p0[0] + 3*p1[0] - 3*p2[0] + p3[0]) * t3);
+        var lng = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2*p0[1] - 5*p1[1] + 4*p2[1] - p3[1]) * t2 + (-p0[1] + 3*p1[1] - 3*p2[1] + p3[1]) * t3);
+        result.push([lat, lng]);
+      }
+    }
+    result.push(pts[pts.length - 1]);
+    return result;
+  }
   function bindLinesToMap(map, opts) {
     opts = opts || {};
     const linesMap = new Map();
@@ -554,20 +700,31 @@ window.Aurelia = (function () {
         if (!ids.has(id)) { map.removeLayer(layer); linesMap.delete(id); }
       }
       lines.forEach(l => {
-        if (linesMap.has(l.id)) {
-          const layer = linesMap.get(l.id);
-          layer.setLatLngs(l.coords);
+        if (linesMap.has(l.id)) map.removeLayer(linesMap.get(l.id));
+        var displayPts;
+        if (l.lineType === 'spline') displayPts = catmullRom(l.coords, 12);
+        else displayPts = l.coords;
+        if (l.closed && displayPts.length > 1) displayPts = displayPts.concat([displayPts[0]]);
+
+        var isConstruction = l.lineType === 'construction';
+        var dash = patternDashArray(isConstruction ? 'dotted' : l.pattern);
+        var opts_line = {
+          color: isConstruction ? '#888' : (l.color || '#1A1A18'),
+          weight: isConstruction ? 1 : (l.width || 2.5),
+          opacity: isConstruction ? 0.55 : 0.95,
+          interactive: opts.interactive !== false && !isConstruction
+        };
+        if (dash) opts_line.dashArray = dash;
+
+        var layer;
+        if (l.closed && displayPts.length > 3) {
+          layer = L.polygon(displayPts, opts_line);
         } else {
-          const layer = L.polyline(l.coords, {
-            color: '#1A1A18',
-            weight: 2.5,
-            opacity: 0.95,
-            interactive: opts.interactive !== false
-          });
-          if (opts.onClick) layer.on('click', () => opts.onClick(l));
-          layer.addTo(map);
-          linesMap.set(l.id, layer);
+          layer = L.polyline(displayPts, opts_line);
         }
+        if (opts.onClick) layer.on('click', () => opts.onClick(l));
+        layer.addTo(map);
+        linesMap.set(l.id, layer);
       });
     }
     linesSubscribe(apply);
@@ -575,7 +732,34 @@ window.Aurelia = (function () {
     return { all: () => linesMap };
   }
 
-  /* ============ BIND POLYGONS ============ */
+  /* ============ BIND POLYGONS (with fusion gradient) ============ */
+  function applyFusionGradient(layer, colorA, colorB) {
+    var path = layer._path;
+    if (!path) return false;
+    var svg = path.ownerSVGElement;
+    if (!svg) return false;
+    var id = 'fusion-' + layer._leaflet_id;
+    var defs = svg.querySelector('defs');
+    if (!defs) {
+      defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      svg.insertBefore(defs, svg.firstChild);
+    }
+    var old = svg.querySelector('#' + id);
+    if (old) old.parentNode.removeChild(old);
+    var grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+    grad.setAttribute('id', id);
+    grad.setAttribute('x1', '0%'); grad.setAttribute('y1', '0%');
+    grad.setAttribute('x2', '100%'); grad.setAttribute('y2', '100%');
+    var s1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    s1.setAttribute('offset', '0%'); s1.setAttribute('stop-color', colorA);
+    var s2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    s2.setAttribute('offset', '100%'); s2.setAttribute('stop-color', colorB);
+    grad.appendChild(s1); grad.appendChild(s2);
+    defs.appendChild(grad);
+    path.setAttribute('fill', 'url(#' + id + ')');
+    path.setAttribute('fill-opacity', '0.85');
+    return true;
+  }
   function bindPolygonsToMap(map, opts) {
     opts = opts || {};
     const polyMap = new Map();
@@ -585,20 +769,26 @@ window.Aurelia = (function () {
         if (!ids.has(id)) { map.removeLayer(layer); polyMap.delete(id); }
       }
       polys.forEach(p => {
-        if (polyMap.has(p.id)) {
-          polyMap.get(p.id).setLatLngs(p.coords);
-        } else {
-          const layer = L.polygon(p.coords, {
-            color: '#1A1A18',
-            weight: 1.8,
-            opacity: 0.9,
-            fillColor: '#1A1A18',
-            fillOpacity: 0.08,
-            interactive: opts.interactive !== false
+        if (polyMap.has(p.id)) map.removeLayer(polyMap.get(p.id));
+        var dash = patternDashArray(p.strokePattern);
+        var opts_poly = {
+          color: p.strokeColor || '#1A1A18',
+          weight: p.strokeWidth || 1.8,
+          opacity: 0.95,
+          fillColor: p.fillColor || '#1A1A18',
+          fillOpacity: p.fusion ? 0.85 : (p.fillOpacity != null ? p.fillOpacity : 0.12),
+          interactive: opts.interactive !== false
+        };
+        if (dash) opts_poly.dashArray = dash;
+        var layer = L.polygon(p.coords, opts_poly);
+        if (opts.onClick) layer.on('click', () => opts.onClick(p));
+        layer.addTo(map);
+        polyMap.set(p.id, layer);
+
+        if (p.fusion) {
+          requestAnimationFrame(function () {
+            applyFusionGradient(layer, p.fusionA || '#1D4ED8', p.fusionB || '#C2410C');
           });
-          if (opts.onClick) layer.on('click', () => opts.onClick(p));
-          layer.addTo(map);
-          polyMap.set(p.id, layer);
         }
       });
     }
@@ -607,30 +797,115 @@ window.Aurelia = (function () {
     return { all: () => polyMap };
   }
 
-  /* ============ BIND REGION ============ */
+  /* ============ BIND REGION (with maxBounds + shaded outside) ============ */
   function bindRegionToMap(map, opts) {
     opts = opts || {};
-    let rect = null;
+    let rect = null, shade = null;
     function apply(region) {
       if (rect) { map.removeLayer(rect); rect = null; }
+      if (shade) { map.removeLayer(shade); shade = null; }
+      if (opts.lockMap) map.setMaxBounds(null);
       if (region && region.bounds) {
-        const b = L.latLngBounds(
+        var b = L.latLngBounds(
           [region.bounds[0][0], region.bounds[0][1]],
           [region.bounds[1][0], region.bounds[1][1]]
         );
         rect = L.rectangle(b, {
           color: opts.color || '#1A1A18',
-          weight: 1.5,
-          fillColor: opts.color || '#1A1A18',
-          fillOpacity: 0.03,
-          dashArray: '6 4',
-          interactive: false
+          weight: 1.5, fillColor: opts.color || '#1A1A18',
+          fillOpacity: 0.02, dashArray: '6 4', interactive: false
         }).addTo(map);
+        if (opts.shadeOutside) {
+          /* inverse polygon — outer world, inner hole */
+          var sw = b.getSouthWest(), ne = b.getNorthEast();
+          var outer = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+          var inner = [[ne.lat, sw.lng], [ne.lat, ne.lng], [sw.lat, ne.lng], [sw.lat, sw.lng]];
+          shade = L.polygon([outer, inner], {
+            color: 'transparent', weight: 0,
+            fillColor: opts.shadeColor || '#000000',
+            fillOpacity: 0.32,
+            interactive: false
+          }).addTo(map);
+        }
+        if (opts.lockMap) {
+          var pad = 0.02;
+          var padded = L.latLngBounds(
+            [b.getSouth() - pad, b.getWest() - pad],
+            [b.getNorth() + pad, b.getEast() + pad]
+          );
+          map.setMaxBounds(padded);
+        }
       }
     }
     regionSubscribe(apply);
     apply(getRegion());
     return { refresh: () => apply(getRegion()) };
+  }
+
+  /* ============ MARKER DIALOG ============ */
+  function openMarkerDialog(marker, opts) {
+    opts = opts || {};
+    var m = Object.assign({ shape: 'square', color: '#1A1A18', note: '' }, marker);
+    var modal = document.createElement('div');
+    modal.className = 'modal open';
+    modal.innerHTML = '<div class="modal-card"><div class="modal-head"><h2>' + (opts.isNew ? 'New marker' : 'Edit marker') + '</h2>'
+      + '<button class="icon-btn" data-close><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>'
+      + '<div class="modal-body">'
+      + '<div class="form-field"><label>Name</label><input id="mdName" value="' + (m.name || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="form-row">'
+      + '<div class="form-field"><label>Shape</label><select id="mdShape">'
+      + '<option value="square"' + (m.shape === 'square' ? ' selected' : '') + '>Square</option>'
+      + '<option value="dot"' + (m.shape === 'dot' ? ' selected' : '') + '>Dot</option>'
+      + '<option value="pin"' + (m.shape === 'pin' ? ' selected' : '') + '>Pin</option>'
+      + '<option value="triangle"' + (m.shape === 'triangle' ? ' selected' : '') + '>Triangle</option>'
+      + '<option value="photo"' + (m.shape === 'photo' ? ' selected' : '') + '>Photo</option>'
+      + '</select></div>'
+      + '<div class="form-field"><label>Latitude</label><input id="mdLat" type="number" step="0.0001" value="' + (m.lat || 0).toFixed(5) + '"></div>'
+      + '<div class="form-field"><label>Longitude</label><input id="mdLng" type="number" step="0.0001" value="' + (m.lng || 0).toFixed(5) + '"></div>'
+      + '</div>'
+      + '<div class="form-field"><label>Color</label><div class="mk-color-row" id="mdColorRow">'
+      + MARKER_COLORS.map(c => '<button data-c="' + c + '" style="background:' + c + '"' + (m.color === c ? ' class="on"' : '') + '></button>').join('')
+      + '</div></div>'
+      + '<div class="form-field"><label>Note</label><textarea id="mdNote">' + (m.note || '') + '</textarea></div>'
+      + '</div>'
+      + '<div class="modal-foot">'
+      + (opts.onDelete ? '<button class="btn" id="mdDel" style="color:var(--ink-3)">Delete</button>' : '')
+      + '<button class="btn" data-close>Cancel</button>'
+      + '<button class="btn btn-primary" id="mdSave">Save</button>'
+      + '</div></div>';
+    document.body.appendChild(modal);
+
+    var chosenColor = m.color;
+    var close = () => modal.remove();
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+    modal.onclick = e => { if (e.target === modal) close(); };
+
+    modal.querySelectorAll('#mdColorRow button').forEach(b => {
+      b.onclick = () => {
+        chosenColor = b.dataset.c;
+        modal.querySelectorAll('#mdColorRow button').forEach(x => x.classList.toggle('on', x === b));
+      };
+    });
+
+    modal.querySelector('#mdSave').onclick = () => {
+      var updated = {
+        name: modal.querySelector('#mdName').value,
+        shape: modal.querySelector('#mdShape').value,
+        color: chosenColor,
+        note: modal.querySelector('#mdNote').value,
+        lat: parseFloat(modal.querySelector('#mdLat').value),
+        lng: parseFloat(modal.querySelector('#mdLng').value)
+      };
+      if (isNaN(updated.lat) || isNaN(updated.lng)) { toast('Invalid coordinates'); return; }
+      close();
+      if (opts.onSave) opts.onSave(updated);
+    };
+    var delBtn = modal.querySelector('#mdDel');
+    if (delBtn) delBtn.onclick = () => {
+      if (!confirm('Delete this marker?')) return;
+      close();
+      if (opts.onDelete) opts.onDelete();
+    };
   }
 
   /* ============ SETTINGS MODAL ============ */
@@ -702,17 +977,21 @@ window.Aurelia = (function () {
   }
 
   return {
-    boot, mountTopbar, mountSidebar, openSettings, toast, bindSearch, searchPlaces, fmtCoord,
-    LOGO_MARK, CATALOG, getCatalogItem,
+    Storage, boot, mountTopbar, mountSidebar, openSettings, openMarkerDialog, toast, bindSearch, searchPlaces, fmtCoord,
+    LOGO_MARK, CATALOG, getCatalogItem, MARKER_COLORS, markerIcon,
     getSettings, saveSettings, applySettings,
     getStack, setStack, stackSubscribe, stackAdd, stackRemove, stackUpdate, stackReorder,
     getMarkers, setMarkers, markersSubscribe, markersAdd, markersUpdate, markersRemove,
     getLines, setLines, linesSubscribe, linesAdd, linesUpdate, linesRemove,
     getPolygons, setPolygons, polygonsSubscribe, polygonsAdd, polygonsUpdate, polygonsRemove,
     getRegion, setRegion, regionSubscribe,
-    BUILTIN_PRESETS, getUserPresets, saveUserPreset, deleteUserPreset,
+    BUILTIN_PRESETS, getUserPresets, saveUserPreset, deleteUserPreset, getPresetById,
+    getModeConfig, setModeConfig, getModeStack,
+    getSavedMarkups, saveMarkupArtifact, deleteSavedMarkup, getSavedMarkup,
+    getSavedSheets, saveSheetsArtifact, deleteSavedSheets, getSavedSheetsById,
     getMapState, saveMapState,
     bindStackToMap, bindMarkersToMap, bindLinesToMap, bindPolygonsToMap, bindRegionToMap,
+    catmullRom, patternDashArray,
     load, save
   };
 })();
