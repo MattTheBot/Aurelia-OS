@@ -1,5 +1,5 @@
 /* ============================================================
-   AURELIA — shared state, chrome, catalog
+   AURELIA — shared state, chrome, catalog (v0.3)
    ============================================================ */
 
 window.Aurelia = (function () {
@@ -11,21 +11,13 @@ window.Aurelia = (function () {
   function save(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
-  function sessionLoad(key) {
-    try { return sessionStorage.getItem(key); } catch (e) { return null; }
-  }
-  function sessionSave(key, val) {
-    try { sessionStorage.setItem(key, val); } catch (e) {}
-  }
-
-  /* ---------- home-seen flag ---------- */
-  function shouldSkipHome() { return sessionLoad('aurelia.seenHome') === '1'; }
-  function markHomeSeen() { sessionSave('aurelia.seenHome', '1'); }
 
   /* ============ SETTINGS ============ */
-  const SETTINGS_KEY = 'aurelia.settings.v2';
+  const SETTINGS_KEY = 'aurelia.settings.v3';
   const DEFAULT_SETTINGS = {
-    theme: 'light', uiScale: 'normal', units: 'metric', coordFormat: 'dd',
+    theme: 'light',
+    units: 'metric',
+    coordFormat: 'dd',
     enabledGroups: { standard: true, terrain: true, satellite: true, dark: true, overlays: true }
   };
   let _settings = Object.assign({}, DEFAULT_SETTINGS, load(SETTINGS_KEY, {}));
@@ -35,88 +27,87 @@ window.Aurelia = (function () {
   function saveSettings() { save(SETTINGS_KEY, _settings); applySettings(); }
   function applySettings() {
     document.documentElement.setAttribute('data-theme', _settings.theme || 'light');
-    const scale = _settings.uiScale === 'compact' ? 0.9 : _settings.uiScale === 'large' ? 1.15 : 1;
-    document.documentElement.style.setProperty('--ui-scale', scale);
   }
 
-  /* ============ CATALOG — keyless only ============ */
+  /* ============ CATALOG ============ */
+  /* maxNativeZoom = server's highest zoom. maxZoom = display ceiling. Between them, tiles overzoom. */
   const CATALOG = {
     standard: { name: 'Standard', items: [
-      { id: 'light-base', name: 'Light — No Labels', maxZoom: 16, swatch: 'linear-gradient(135deg,#f4f4f2,#dcdcdc)',
+      { id: 'light-base', name: 'Light — No Labels', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#f4f4f2,#dcdcdc)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'light-ref', name: 'Light — Labels', maxZoom: 16, swatch: 'linear-gradient(135deg,#ffffff,#e6e6e6)',
+      { id: 'light-ref', name: 'Light — Labels', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#ffffff,#e6e6e6)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'street', name: 'Street', maxZoom: 19, swatch: 'linear-gradient(135deg,#f0ece4,#d8d0c0)',
+      { id: 'street', name: 'Street', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#f0ece4,#d8d0c0)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'classic', name: 'Classic', maxZoom: 19, swatch: 'linear-gradient(135deg,#e8e4dc,#c8d8e8)',
+      { id: 'classic', name: 'Classic', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#e8e4dc,#c8d8e8)',
         url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         attribution: '&copy; OpenStreetMap contributors' },
-      { id: 'classic-de', name: 'Classic — German', maxZoom: 18, swatch: 'linear-gradient(135deg,#e8e4dc,#c8d8e8)',
+      { id: 'classic-de', name: 'Classic — German', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#e8e4dc,#c8d8e8)',
         url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
         attribution: '&copy; OpenStreetMap contributors' },
-      { id: 'humanitarian', name: 'Humanitarian', maxZoom: 19, swatch: 'linear-gradient(135deg,#f5ece0,#e0d0c0)',
+      { id: 'humanitarian', name: 'Humanitarian', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#f5ece0,#e0d0c0)',
         url: 'https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', subdomains: 'abc',
         attribution: '&copy; OpenStreetMap contributors, HOT' }
     ]},
     terrain: { name: 'Terrain', items: [
-      { id: 'topo', name: 'Topographic', maxZoom: 17, swatch: 'linear-gradient(135deg,#f0e8d8,#d8e0c0)',
+      { id: 'topo', name: 'Topographic', maxNativeZoom: 17, maxZoom: 22, swatch: 'linear-gradient(135deg,#f0e8d8,#d8e0c0)',
         url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
         attribution: '&copy; OpenTopoMap (CC-BY-SA)' },
-      { id: 'topo-eu', name: 'Topographic — Europe', maxZoom: 18, swatch: 'linear-gradient(135deg,#f0e8d8,#d8e0c0)',
+      { id: 'topo-eu', name: 'Topographic — Europe', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#f0e8d8,#d8e0c0)',
         url: 'https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web/default/WEBMERCATOR/{z}/{y}/{x}.png',
         attribution: '&copy; BKG TopPlusOpen' },
-      { id: 'cyclosm', name: 'Cycling', maxZoom: 19, swatch: 'linear-gradient(135deg,#e0f0e0,#c0e0d0)',
+      { id: 'cyclosm', name: 'Cycling', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#e0f0e0,#c0e0d0)',
         url: 'https://tile.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', subdomains: 'abc',
         attribution: '&copy; CyclOSM, OpenStreetMap contributors' },
-      { id: 'relief', name: 'Relief — Shaded', maxZoom: 16, swatch: 'linear-gradient(135deg,#a8a8a8,#6a6a6a)',
+      { id: 'relief', name: 'Relief — Shaded', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#a8a8a8,#6a6a6a)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'relief-dark', name: 'Relief — Shaded Dark', maxZoom: 16, swatch: 'linear-gradient(135deg,#3a3a3a,#1a1a1a)',
+      { id: 'relief-dark', name: 'Relief — Shaded Dark', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#3a3a3a,#1a1a1a)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' }
     ]},
     satellite: { name: 'Satellite', items: [
-      { id: 'satellite', name: 'Satellite', maxZoom: 19, swatch: 'linear-gradient(135deg,#3a4a34,#7a8a6c)',
+      { id: 'satellite', name: 'Satellite', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#3a4a34,#7a8a6c)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' }
     ]},
     dark: { name: 'Dark', items: [
-      { id: 'dark-base', name: 'Dark — No Labels', maxZoom: 16, swatch: 'linear-gradient(135deg,#2a2a2e,#3a3a40)',
+      { id: 'dark-base', name: 'Dark — No Labels', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#2a2a2e,#3a3a40)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'dark-ref', name: 'Dark — Labels', maxZoom: 16, swatch: 'linear-gradient(135deg,#3a3a40,#2a2a2e)',
+      { id: 'dark-ref', name: 'Dark — Labels', maxNativeZoom: 16, maxZoom: 22, swatch: 'linear-gradient(135deg,#3a3a40,#2a2a2e)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' }
     ]},
     overlays: { name: 'Overlays', items: [
-      { id: 'roads', name: 'Roads & Transport', maxZoom: 19, swatch: 'linear-gradient(135deg,#f0c090,#c08050)',
+      { id: 'roads', name: 'Roads & Transport', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#f0c090,#c08050)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'places', name: 'Boundaries & Places', maxZoom: 19, swatch: 'linear-gradient(135deg,#c0c0d0,#9090a0)',
+      { id: 'places', name: 'Boundaries & Places', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#c0c0d0,#9090a0)',
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Tiles &copy; Esri' },
-      { id: 'railways', name: 'Railways', maxZoom: 19, swatch: 'linear-gradient(135deg,#d4a888,#a87850)',
+      { id: 'railways', name: 'Railways', maxNativeZoom: 19, maxZoom: 22, swatch: 'linear-gradient(135deg,#d4a888,#a87850)',
         url: 'https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png',
         attribution: '&copy; OpenRailwayMap' },
-      { id: 'hiking', name: 'Hiking trails', maxZoom: 18, swatch: 'linear-gradient(135deg,#a0c080,#608040)',
+      { id: 'hiking', name: 'Hiking trails', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#a0c080,#608040)',
         url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png',
         attribution: '&copy; waymarkedtrails.org, OpenStreetMap contributors' },
-      { id: 'cycling', name: 'Cycling routes', maxZoom: 18, swatch: 'linear-gradient(135deg,#80a0c0,#406080)',
+      { id: 'cycling', name: 'Cycling routes', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#80a0c0,#406080)',
         url: 'https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png',
         attribution: '&copy; waymarkedtrails.org, OpenStreetMap contributors' },
-      { id: 'mtb', name: 'Mountain biking', maxZoom: 18, swatch: 'linear-gradient(135deg,#c0a060,#806020)',
+      { id: 'mtb', name: 'Mountain biking', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#c0a060,#806020)',
         url: 'https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png',
         attribution: '&copy; waymarkedtrails.org, OpenStreetMap contributors' },
-      { id: 'riding', name: 'Horse riding', maxZoom: 18, swatch: 'linear-gradient(135deg,#a08060,#604020)',
+      { id: 'riding', name: 'Horse riding', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#a08060,#604020)',
         url: 'https://tile.waymarkedtrails.org/riding/{z}/{x}/{y}.png',
         attribution: '&copy; waymarkedtrails.org, OpenStreetMap contributors' },
-      { id: 'skating', name: 'Skating', maxZoom: 18, swatch: 'linear-gradient(135deg,#c0c0e0,#8080b0)',
+      { id: 'skating', name: 'Skating', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#c0c0e0,#8080b0)',
         url: 'https://tile.waymarkedtrails.org/skating/{z}/{x}/{y}.png',
         attribution: '&copy; waymarkedtrails.org, OpenStreetMap contributors' },
-      { id: 'seamark', name: 'Sea marks', maxZoom: 18, swatch: 'linear-gradient(135deg,#80b0c0,#408090)',
+      { id: 'seamark', name: 'Sea marks', maxNativeZoom: 18, maxZoom: 22, swatch: 'linear-gradient(135deg,#80b0c0,#408090)',
         url: 'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',
         attribution: '&copy; OpenSeaMap' }
     ]}
@@ -129,7 +120,7 @@ window.Aurelia = (function () {
   function getCatalogItem(id) { return ALL_ITEMS.find(i => i.id === id) || null; }
 
   /* ============ STACK STATE ============ */
-  const STACK_KEY = 'aurelia.stack.v2';
+  const STACK_KEY = 'aurelia.stack.v3';
   const DEFAULT_STACK = [
     { id: 'light-base', visible: true, opacity: 1,    blend: 'normal' },
     { id: 'relief',     visible: true, opacity: 0.55, blend: 'multiply' },
@@ -157,12 +148,14 @@ window.Aurelia = (function () {
     setStack(s);
   }
   function stackRemove(id) { setStack(getStack().filter(e => e.id !== id)); }
-  function stackUpdate(id, patch) {
+  function stackUpdate(id, patch, opts) {
+    opts = opts || {};
     const s = getStack();
     const idx = s.findIndex(e => e.id === id);
     if (idx < 0) return;
     s[idx] = Object.assign({}, s[idx], patch);
-    setStack(s);
+    if (!opts.noSave) save(STACK_KEY, s);
+    if (!opts.silent) stackSubs.forEach(fn => { try { fn(s); } catch (e) {} });
   }
   function stackReorder(order) {
     const s = getStack();
@@ -171,7 +164,7 @@ window.Aurelia = (function () {
   }
 
   /* ============ MARKERS ============ */
-  const MARKERS_KEY = 'aurelia.markers.v2';
+  const MARKERS_KEY = 'aurelia.markers.v3';
   const markerSubs = [];
   function getMarkers() { return load(MARKERS_KEY, []) || []; }
   function setMarkers(m) {
@@ -198,8 +191,77 @@ window.Aurelia = (function () {
   }
   function markersRemove(id) { setMarkers(getMarkers().filter(x => x.id !== id)); }
 
+  /* ============ LINES ============ */
+  const LINES_KEY = 'aurelia.lines.v1';
+  const lineSubs = [];
+  function getLines() { return load(LINES_KEY, []) || []; }
+  function setLines(l) {
+    save(LINES_KEY, l);
+    lineSubs.forEach(fn => { try { fn(l); } catch (e) {} });
+  }
+  function linesSubscribe(fn) {
+    lineSubs.push(fn);
+    return () => { const i = lineSubs.indexOf(fn); if (i >= 0) lineSubs.splice(i, 1); };
+  }
+  function linesAdd(line) {
+    const l = getLines();
+    if (!line.id) line.id = 'ln-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    l.push(line);
+    setLines(l);
+    return line;
+  }
+  function linesUpdate(id, patch) {
+    const l = getLines();
+    const idx = l.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    l[idx] = Object.assign({}, l[idx], patch);
+    setLines(l);
+  }
+  function linesRemove(id) { setLines(getLines().filter(x => x.id !== id)); }
+
+  /* ============ POLYGONS ============ */
+  const POLYGONS_KEY = 'aurelia.polygons.v1';
+  const polygonSubs = [];
+  function getPolygons() { return load(POLYGONS_KEY, []) || []; }
+  function setPolygons(p) {
+    save(POLYGONS_KEY, p);
+    polygonSubs.forEach(fn => { try { fn(p); } catch (e) {} });
+  }
+  function polygonsSubscribe(fn) {
+    polygonSubs.push(fn);
+    return () => { const i = polygonSubs.indexOf(fn); if (i >= 0) polygonSubs.splice(i, 1); };
+  }
+  function polygonsAdd(poly) {
+    const p = getPolygons();
+    if (!poly.id) poly.id = 'pg-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    p.push(poly);
+    setPolygons(p);
+    return poly;
+  }
+  function polygonsUpdate(id, patch) {
+    const p = getPolygons();
+    const idx = p.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    p[idx] = Object.assign({}, p[idx], patch);
+    setPolygons(p);
+  }
+  function polygonsRemove(id) { setPolygons(getPolygons().filter(x => x.id !== id)); }
+
+  /* ============ REGION ============ */
+  const REGION_KEY = 'aurelia.region.v1';
+  const regionSubs = [];
+  function getRegion() { return load(REGION_KEY, null); }
+  function setRegion(r) {
+    save(REGION_KEY, r);
+    regionSubs.forEach(fn => { try { fn(r); } catch (e) {} });
+  }
+  function regionSubscribe(fn) {
+    regionSubs.push(fn);
+    return () => { const i = regionSubs.indexOf(fn); if (i >= 0) regionSubs.splice(i, 1); };
+  }
+
   /* ============ PRESETS ============ */
-  const PRESETS_KEY = 'aurelia.presets.v2';
+  const PRESETS_KEY = 'aurelia.presets.v3';
   const BUILTIN_PRESETS = [
     { id: 'default', name: 'Default', stack: [
       { id: 'light-base', visible: true, opacity: 1,    blend: 'normal' },
@@ -231,7 +293,7 @@ window.Aurelia = (function () {
   }
 
   /* ============ MAP STATE ============ */
-  const MAP_KEY = 'aurelia.mapstate.v2';
+  const MAP_KEY = 'aurelia.mapstate.v3';
   function getMapState() {
     const s = load(MAP_KEY, null);
     if (s && Array.isArray(s.center) && typeof s.zoom === 'number') return s;
@@ -243,12 +305,13 @@ window.Aurelia = (function () {
 
   /* ============ UI HELPERS ============ */
   const LOGO_MARK = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <rect x="1" y="1" width="22" height="22" rx="6" fill="#FF6B35"/>
-    <path d="M8 17 L12 7 L16 17 M9.5 14 H14.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    <rect x="1" y="1" width="22" height="22" rx="6" fill="#1A1A18"/>
+    <path d="M8 17 L12 7 L16 17 M9.5 14 H14.5" stroke="#F4F2EC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
 
   let toastTimer;
   function toast(msg, ms) {
-    ms = ms || 2400;
+    ms = ms || 2200;
     let t = document.querySelector('.toast');
     if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
     t.textContent = msg;
@@ -327,20 +390,23 @@ window.Aurelia = (function () {
           <a class="logo" href="index.html">
             <img class="logo-img" src="logo.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">
             <span class="logo-mark" style="display:none">${LOGO_MARK}</span>
-            <span class="logo-text">Aurelia</span>
+            <div class="logo-text">
+              <span class="logo-name">Aurelia</span>
+              <span class="logo-sub">Map Studio</span>
+            </div>
           </a>
         </div>
         <div class="topbar-center">
           ${opts.search ? `
           <div class="search">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <input class="search-input" id="topbarSearch" placeholder="Search places or coordinates..." autocomplete="off">
+            <input class="search-input" id="topbarSearch" placeholder="Search places or coordinates…" autocomplete="off">
             <div class="search-results" id="topbarSearchResults"></div>
           </div>` : ''}
         </div>
         <div class="topbar-right">
           <button class="icon-btn" id="openSettingsBtn" title="Settings">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.8"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.7"/></svg>
           </button>
         </div>
       </header>`;
@@ -364,15 +430,15 @@ window.Aurelia = (function () {
         </div>
         <nav class="mode-tabs">
           <button class="mode-tab${mode === 'map' ? ' on' : ''}" data-mode="map">
-            <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.8"/></svg>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.7"/></svg>
             <span>Map</span>
           </button>
           <button class="mode-tab${mode === 'print' ? ' on' : ''}" data-mode="print">
-            <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
             <span>Print</span>
           </button>
-          <button class="mode-tab mode-tab-disabled" data-mode="markup" disabled>
-            <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <button class="mode-tab${mode === 'markup' ? ' on' : ''}" data-mode="markup">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Markup</span>
           </button>
         </nav>
@@ -380,11 +446,9 @@ window.Aurelia = (function () {
       <div class="sidebar-scroll" id="sidebarScroll">${panelHtml}</div>`;
     el.querySelector('#sidebarCollapse').onclick = () => el.classList.toggle('collapsed');
     el.querySelectorAll('.mode-tab').forEach(btn => {
-      if (btn.disabled) return;
       btn.onclick = () => {
         const newMode = btn.dataset.mode;
         if (newMode === mode) return;
-        markHomeSeen();
         if (newMode === 'map') location.href = 'map.html';
         else if (newMode === 'print') location.href = 'print.html';
         else if (newMode === 'markup') location.href = 'markup.html';
@@ -393,7 +457,7 @@ window.Aurelia = (function () {
     return el.querySelector('#sidebarScroll');
   }
 
-  /* ============ BIND STACK TO MAP ============ */
+  /* ============ BIND STACK ============ */
   function bindStackToMap(map, attributionBarId) {
     const layers = new Map();
     function apply(stack) {
@@ -406,7 +470,11 @@ window.Aurelia = (function () {
         if (!layer) {
           const item = getCatalogItem(entry.id);
           if (!item) return;
-          const opts = { maxZoom: item.maxZoom || 19, attribution: '' };
+          const opts = {
+            maxZoom: item.maxZoom || 22,
+            maxNativeZoom: item.maxNativeZoom || item.maxZoom || 19,
+            attribution: ''
+          };
           if (item.subdomains) opts.subdomains = item.subdomains;
           layer = L.tileLayer(item.url, opts);
           layer.addTo(map);
@@ -441,9 +509,12 @@ window.Aurelia = (function () {
     }
     stackSubscribe(apply);
     apply(getStack());
+    return {
+      getLayer: (id) => layers.get(id) || null
+    };
   }
 
-  /* ============ BIND MARKERS TO MAP ============ */
+  /* ============ BIND MARKERS ============ */
   function bindMarkersToMap(map, opts) {
     opts = opts || {};
     const markersMap = new Map();
@@ -456,9 +527,13 @@ window.Aurelia = (function () {
         if (markersMap.has(m.id)) markersMap.get(m.id).setLatLng([m.lat, m.lng]);
         else {
           const lm = L.marker([m.lat, m.lng], {
-            icon: L.divIcon({ className: '', html: '<div class="mk-pin"></div>', iconSize: [14, 14], iconAnchor: [7, 7] })
+            icon: L.divIcon({
+              className: '',
+              html: '<div class="mk-pin"></div>',
+              iconSize: [14, 14], iconAnchor: [7, 7]
+            })
           });
-          lm.on('click', () => { if (opts.onClick) opts.onClick(m); });
+          if (opts.onClick) lm.on('click', () => opts.onClick(m));
           lm.addTo(map);
           markersMap.set(m.id, lm);
         }
@@ -466,6 +541,96 @@ window.Aurelia = (function () {
     }
     markersSubscribe(apply);
     apply(getMarkers());
+    return { all: () => markersMap };
+  }
+
+  /* ============ BIND LINES ============ */
+  function bindLinesToMap(map, opts) {
+    opts = opts || {};
+    const linesMap = new Map();
+    function apply(lines) {
+      const ids = new Set(lines.map(l => l.id));
+      for (const [id, layer] of Array.from(linesMap.entries())) {
+        if (!ids.has(id)) { map.removeLayer(layer); linesMap.delete(id); }
+      }
+      lines.forEach(l => {
+        if (linesMap.has(l.id)) {
+          const layer = linesMap.get(l.id);
+          layer.setLatLngs(l.coords);
+        } else {
+          const layer = L.polyline(l.coords, {
+            color: '#1A1A18',
+            weight: 2.5,
+            opacity: 0.95,
+            interactive: opts.interactive !== false
+          });
+          if (opts.onClick) layer.on('click', () => opts.onClick(l));
+          layer.addTo(map);
+          linesMap.set(l.id, layer);
+        }
+      });
+    }
+    linesSubscribe(apply);
+    apply(getLines());
+    return { all: () => linesMap };
+  }
+
+  /* ============ BIND POLYGONS ============ */
+  function bindPolygonsToMap(map, opts) {
+    opts = opts || {};
+    const polyMap = new Map();
+    function apply(polys) {
+      const ids = new Set(polys.map(p => p.id));
+      for (const [id, layer] of Array.from(polyMap.entries())) {
+        if (!ids.has(id)) { map.removeLayer(layer); polyMap.delete(id); }
+      }
+      polys.forEach(p => {
+        if (polyMap.has(p.id)) {
+          polyMap.get(p.id).setLatLngs(p.coords);
+        } else {
+          const layer = L.polygon(p.coords, {
+            color: '#1A1A18',
+            weight: 1.8,
+            opacity: 0.9,
+            fillColor: '#1A1A18',
+            fillOpacity: 0.08,
+            interactive: opts.interactive !== false
+          });
+          if (opts.onClick) layer.on('click', () => opts.onClick(p));
+          layer.addTo(map);
+          polyMap.set(p.id, layer);
+        }
+      });
+    }
+    polygonsSubscribe(apply);
+    apply(getPolygons());
+    return { all: () => polyMap };
+  }
+
+  /* ============ BIND REGION ============ */
+  function bindRegionToMap(map, opts) {
+    opts = opts || {};
+    let rect = null;
+    function apply(region) {
+      if (rect) { map.removeLayer(rect); rect = null; }
+      if (region && region.bounds) {
+        const b = L.latLngBounds(
+          [region.bounds[0][0], region.bounds[0][1]],
+          [region.bounds[1][0], region.bounds[1][1]]
+        );
+        rect = L.rectangle(b, {
+          color: opts.color || '#1A1A18',
+          weight: 1.5,
+          fillColor: opts.color || '#1A1A18',
+          fillOpacity: 0.03,
+          dashArray: '6 4',
+          interactive: false
+        }).addTo(map);
+      }
+    }
+    regionSubscribe(apply);
+    apply(getRegion());
+    return { refresh: () => apply(getRegion()) };
   }
 
   /* ============ SETTINGS MODAL ============ */
@@ -479,20 +644,26 @@ window.Aurelia = (function () {
           <button class="icon-btn" data-close><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
         <div class="modal-body">
-          <div class="setting"><div class="setting-row"><div class="setting-info"><div class="setting-label">Theme</div><div class="setting-hint">Interface colors.</div></div>
+          <div class="setting"><div class="setting-row"><div class="setting-info">
+            <div class="setting-label">Theme</div>
+            <div class="setting-hint">Interface colors.</div>
+          </div>
             <div class="seg" data-setting="theme" style="width:150px"><button data-v="light" class="${s.theme === 'light' ? 'on' : ''}">Light</button><button data-v="dark" class="${s.theme === 'dark' ? 'on' : ''}">Dark</button></div>
           </div></div>
-          <div class="setting"><div class="setting-row"><div class="setting-info"><div class="setting-label">UI scale</div><div class="setting-hint">Interface size.</div></div>
-            <div class="seg" data-setting="uiScale" style="width:220px"><button data-v="compact" class="${s.uiScale === 'compact' ? 'on' : ''}">Compact</button><button data-v="normal" class="${s.uiScale === 'normal' ? 'on' : ''}">Normal</button><button data-v="large" class="${s.uiScale === 'large' ? 'on' : ''}">Large</button></div>
-          </div></div>
-          <div class="setting"><div class="setting-row"><div class="setting-info"><div class="setting-label">Units</div><div class="setting-hint">Distance and scale.</div></div>
+          <div class="setting"><div class="setting-row"><div class="setting-info">
+            <div class="setting-label">Units</div>
+            <div class="setting-hint">Distance and scale.</div>
+          </div>
             <div class="seg" data-setting="units" style="width:180px"><button data-v="metric" class="${s.units === 'metric' ? 'on' : ''}">Metric</button><button data-v="imperial" class="${s.units === 'imperial' ? 'on' : ''}">Imperial</button></div>
           </div></div>
-          <div class="setting"><div class="setting-row"><div class="setting-info"><div class="setting-label">Coordinates</div><div class="setting-hint">Display format.</div></div>
+          <div class="setting"><div class="setting-row"><div class="setting-info">
+            <div class="setting-label">Coordinates</div>
+            <div class="setting-hint">Display format.</div>
+          </div>
             <div class="seg" data-setting="coordFormat" style="width:180px"><button data-v="dd" class="${s.coordFormat === 'dd' ? 'on' : ''}">Decimal</button><button data-v="dms" class="${s.coordFormat === 'dms' ? 'on' : ''}">DMS</button></div>
           </div></div>
           <div class="setting"><div class="setting-label">Layer groups</div><div class="setting-hint">Which groups appear in the catalog.</div>
-            ${Object.entries(CATALOG).map(([k, g]) => `<label class="catalog-toggle"><input type="checkbox" data-group="${k}" ${s.enabledGroups[k] ? 'checked' : ''}><span>${g.name}</span><span style="color:var(--ink-3);font-size:11.5px;margin-left:auto">${g.items.length}</span></label>`).join('')}
+            ${Object.entries(CATALOG).map(([k, g]) => `<label class="catalog-toggle"><input type="checkbox" data-group="${k}" ${s.enabledGroups[k] ? 'checked' : ''}><span>${g.name}</span><span style="color:var(--ink-3);font-size:11px;margin-left:auto">${g.items.length}</span></label>`).join('')}
           </div>
         </div>
         <div class="modal-foot"><button class="btn" id="settingsReset">Reset</button><button class="btn btn-primary" id="settingsDone">Done</button></div>
@@ -536,10 +707,12 @@ window.Aurelia = (function () {
     getSettings, saveSettings, applySettings,
     getStack, setStack, stackSubscribe, stackAdd, stackRemove, stackUpdate, stackReorder,
     getMarkers, setMarkers, markersSubscribe, markersAdd, markersUpdate, markersRemove,
+    getLines, setLines, linesSubscribe, linesAdd, linesUpdate, linesRemove,
+    getPolygons, setPolygons, polygonsSubscribe, polygonsAdd, polygonsUpdate, polygonsRemove,
+    getRegion, setRegion, regionSubscribe,
     BUILTIN_PRESETS, getUserPresets, saveUserPreset, deleteUserPreset,
     getMapState, saveMapState,
-    bindStackToMap, bindMarkersToMap,
-    shouldSkipHome, markHomeSeen,
+    bindStackToMap, bindMarkersToMap, bindLinesToMap, bindPolygonsToMap, bindRegionToMap,
     load, save
   };
 })();
