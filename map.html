@@ -6,6 +6,42 @@
 <title>Aurelia — Map</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="shared.css">
+<style>
+/* map-mode specific */
+.lc { background: var(--surface); border-radius: var(--r); padding: 6px 8px 8px; margin-bottom: 6px; box-shadow: var(--sh-1); }
+.lc-top { display: flex; align-items: center; gap: 7px; }
+.lc-eye { width: 24px; height: 24px; border: 0; background: transparent; border-radius: var(--r-sm); display: grid; place-items: center; cursor: pointer; color: var(--ink-3); flex: 0 0 auto; }
+.lc-eye:hover { background: var(--paper-2); color: var(--ink); }
+.lc-eye.on { color: var(--accent); }
+.lc-swatch { width: 20px; height: 20px; border-radius: 5px; flex: 0 0 20px; }
+.lc-name { flex: 1; font-size: 12px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-remove { width: 20px; height: 20px; border: 0; background: transparent; border-radius: 5px; cursor: pointer; color: var(--ink-3); display: grid; place-items: center; flex: 0 0 20px; }
+.lc-remove:hover { background: var(--paper-2); color: var(--ink); }
+.lc-meta { font-family: var(--font-mono); font-size: 9px; color: var(--ink-3); padding: 4px 0 0 0; letter-spacing: .03em; }
+.lc-ctl { display: flex; align-items: center; gap: 8px; padding-top: 5px; }
+.lc-lbl { width: 48px; flex: 0 0 48px; font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--mid); }
+.lc-ctl input[type=range] { flex: 1; }
+.lc-val { width: 30px; flex: 0 0 30px; text-align: right; font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); }
+.lc-select { flex: 1; height: 22px; padding: 0 4px; border: 0; background: var(--paper-2); border-radius: var(--r-sm); font-size: 11px; color: var(--ink); outline: none; }
+
+.ov-row { display: flex; align-items: center; gap: 9px; padding: 5px 0; }
+.ov-row .swatch { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 16px; }
+
+.mk-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; color: var(--ink-2); }
+.mk-row .mk-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 2px; flex: 0 0 8px; }
+.mk-row .mk-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.preset-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.cat-group { margin-bottom: 10px; }
+.cat-group-name { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--mid); margin: 6px 0 4px; }
+.cat-row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer; }
+.cat-row:hover { background: var(--paper-2); }
+.cat-row .swatch { width: 18px; height: 18px; border-radius: 4px; flex: 0 0 18px; }
+.cat-row .cat-name { flex: 1; font-size: 12.5px; }
+.cat-row .cat-btn { width: 22px; height: 22px; flex: 0 0 22px; border: 0; background: var(--paper-2); border-radius: 5px; cursor: pointer; font-size: 14px; color: var(--ink-2); display: grid; place-items: center; }
+.cat-row .cat-btn:hover { background: var(--ink); color: var(--paper); }
+</style>
 </head>
 <body>
 
@@ -25,57 +61,64 @@
 (function () {
   var PANEL_HTML = `
     <div class="side-section">
-      <div class="side-head"><span>Presets</span></div>
-      <div class="preset-bar" id="presetBar"></div>
+      <div class="side-head"><span>Presets</span><span class="rule"></span><button class="linkbtn" id="savePresetBtn">Save</button></div>
+      <div class="chips preset-bar" id="presetBar"></div>
     </div>
     <div class="side-section">
-      <div class="side-head"><span>Layers <span class="count" id="layerCount">0</span></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>
+      <div class="side-head"><span>Layers</span><span class="count" id="layerCount">0</span><span class="rule"></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>
       <div id="layerList"></div>
     </div>
     <div class="side-section">
-      <div class="side-head"><span>Overlays</span></div>
+      <div class="side-head"><span>Overlays</span><span class="rule"></span></div>
       <div id="overlayList"></div>
     </div>
     <div class="side-section">
-      <div class="side-head"><span>Markers <span class="count" id="markerCount">0</span></span><button class="linkbtn" id="addMarkerBtn">+ Place</button></div>
+      <div class="side-head"><span>Markers</span><span class="count" id="markerCount">0</span><span class="rule"></span><button class="linkbtn" id="addMarkerBtn">+ Place</button></div>
       <div id="markerList"></div>
     </div>`;
 
   Aurelia.boot({ mode: 'map', search: true, panelHtml: PANEL_HTML, onSettingsChange: function () { renderLayerList(); renderOverlayList(); } });
 
   var ms = Aurelia.getMapState();
-  var map = L.map('map', { center: ms.center, zoom: ms.zoom, zoomControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 0.5 });
+  var map = L.map('map', { center: ms.center, zoom: ms.zoom, zoomControl: false, minZoom: 2, maxZoom: 22, zoomSnap: 0.5 });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.control.scale({ position: 'bottomright', imperial: Aurelia.getSettings().units === 'imperial' }).addTo(map);
 
-  Aurelia.bindStackToMap(map, 'attributionBar');
+  var stackBinding = Aurelia.bindStackToMap(map, 'attributionBar');
   Aurelia.bindMarkersToMap(map, { onClick: function (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 13)); } });
+  /* markup geometry shows read-only on map */
+  Aurelia.bindLinesToMap(map, { interactive: false });
+  Aurelia.bindPolygonsToMap(map, { interactive: false });
 
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
 
-  /* ---------- layer list ---------- */
+  /* ---------- LAYER LIST ---------- */
   function renderLayerList() {
     var el = document.getElementById('layerList');
     var stack = Aurelia.getStack();
     document.getElementById('layerCount').textContent = stack.length;
-    if (!stack.length) { el.innerHTML = '<div class="empty-note">No layers. Click + Add to start.</div>'; return; }
+    if (!stack.length) { el.innerHTML = '<div class="empty-note">No layers. Click + Add.</div>'; return; }
     el.innerHTML = stack.map(function (entry) {
       var item = Aurelia.getCatalogItem(entry.id);
       if (!item) return '';
+      var meta = 'z' + (item.maxNativeZoom || item.maxZoom || 19) + ' native';
+      if (item.maxZoom && item.maxNativeZoom && item.maxZoom > item.maxNativeZoom) {
+        meta += ' · overzoom to z' + item.maxZoom;
+      }
       return '<div class="lc" data-id="' + entry.id + '" draggable="true">'
         + '<div class="lc-top">'
-        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>'
+        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></button>'
         + '<span class="lc-swatch" style="background:' + item.swatch + '"></span>'
         + '<span class="lc-name">' + item.name + '</span>'
-        + '<button class="lc-remove" data-act="del" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
+        + '<button class="lc-remove" data-act="del"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
         + '</div>'
-        + '<div class="lc-body">'
+        + '<div class="lc-meta">' + meta + '</div>'
         + '<div class="lc-ctl"><span class="lc-lbl">Opacity</span><input type="range" min="0" max="1" step="0.05" value="' + entry.opacity + '" data-act="opacity"><span class="lc-val">' + Math.round(entry.opacity * 100) + '%</span></div>'
         + '<div class="lc-ctl"><span class="lc-lbl">Blend</span><select class="lc-select" data-act="blend">'
         + ['normal', 'multiply', 'screen', 'darken', 'lighten', 'overlay'].map(function (b) { return '<option value="' + b + '"' + (entry.blend === b ? ' selected' : '') + '>' + b + '</option>'; }).join('')
         + '</select></div>'
-        + '</div></div>';
+        + '</div>';
     }).join('');
 
     el.querySelectorAll('.lc').forEach(function (card) {
@@ -92,9 +135,17 @@
         Aurelia.stackRemove(id);
         renderLayerList();
       };
-      card.querySelector('[data-act="opacity"]').oninput = function (e) {
+      /* SLIDER: live update via direct layer access, save on change */
+      var slider = card.querySelector('[data-act="opacity"]');
+      slider.oninput = function (e) {
+        var val = parseFloat(e.target.value);
+        var rec = stackBinding.getLayer(id);
+        if (rec && rec.layer) rec.layer.setOpacity(val);
+        else if (rec && rec.setOpacity) rec.setOpacity(val);
+        e.target.closest('.lc-ctl').querySelector('.lc-val').textContent = Math.round(val * 100) + '%';
+      };
+      slider.onchange = function (e) {
         Aurelia.stackUpdate(id, { opacity: parseFloat(e.target.value) });
-        e.target.closest('.lc-ctl').querySelector('.lc-val').textContent = Math.round(e.target.value * 100) + '%';
       };
       card.querySelector('[data-act="blend"]').onchange = function (e) {
         Aurelia.stackUpdate(id, { blend: e.target.value });
@@ -113,10 +164,9 @@
         if (!dragId || dragId === id) return;
         var rect = card.getBoundingClientRect();
         var above = e.clientY < rect.top + rect.height / 2;
-        card.style.borderTopColor = above ? 'var(--orange)' : '';
-        card.style.borderBottomColor = above ? '' : 'var(--orange)';
+        card.style.boxShadow = above ? 'inset 0 2px 0 var(--accent)' : 'inset 0 -2px 0 var(--accent)';
       });
-      card.addEventListener('dragleave', function () { card.style.borderTopColor = ''; card.style.borderBottomColor = ''; });
+      card.addEventListener('dragleave', function () { card.style.boxShadow = ''; });
       card.addEventListener('drop', function (e) {
         e.preventDefault();
         var dragId = window.__dragId;
@@ -134,15 +184,15 @@
     });
   }
 
-  /* ---------- overlays ---------- */
+  /* ---------- OVERLAYS ---------- */
   function renderOverlayList() {
     var el = document.getElementById('overlayList');
+    if (!Aurelia.getSettings().enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlays disabled in settings.</div>'; return; }
     var stack = Aurelia.getStack();
-    if (!Aurelia.getSettings().enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlay group disabled in settings.</div>'; return; }
     var items = Aurelia.CATALOG.overlays.items;
     el.innerHTML = items.map(function (item) {
       var on = stack.some(function (e) { return e.id === item.id; });
-      return '<label class="ov-row"><input type="checkbox" data-id="' + item.id + '"' + (on ? ' checked' : '') + '><span class="ov-toggle"></span><span class="swatch" style="background:' + item.swatch + '"></span><span class="ov-name">' + item.name + '</span></label>';
+      return '<label class="chk-row"><input type="checkbox" data-id="' + item.id + '"' + (on ? ' checked' : '') + '><span class="chk-box"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="swatch" style="background:' + item.swatch + ';width:14px;height:14px;border-radius:3px;display:inline-block"></span><span class="chk-txt">' + item.name + '</span></label>';
     }).join('');
     el.querySelectorAll('input[data-id]').forEach(function (cb) {
       cb.onchange = function () {
@@ -153,16 +203,16 @@
     });
   }
 
-  /* ---------- markers ---------- */
+  /* ---------- MARKERS ---------- */
   function renderMarkerList() {
     var el = document.getElementById('markerList');
     var markers = Aurelia.getMarkers();
     document.getElementById('markerCount').textContent = markers.length;
-    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place, then click on the map.</div>'; return; }
+    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place, then click the map.</div>'; return; }
     el.innerHTML = markers.map(function (m) {
       return '<div class="mk-row" data-id="' + m.id + '"><span class="mk-dot"></span><span class="mk-name">' + (m.name || 'Marker') + '</span>'
-        + '<button class="icon-btn" data-act="zoom" title="Zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
-        + '<button class="icon-btn" data-act="del" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
+        + '<button class="icon-btn" data-act="zoom" title="Zoom"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+        + '<button class="icon-btn" data-act="del" title="Delete"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
     }).join('');
     el.querySelectorAll('.mk-row').forEach(function (row) {
       var id = row.dataset.id;
@@ -177,42 +227,40 @@
     });
   }
 
-  /* ---------- presets ---------- */
+  /* ---------- PRESETS ---------- */
   function renderPresetBar() {
     var bar = document.getElementById('presetBar');
     var all = Aurelia.BUILTIN_PRESETS.concat(Aurelia.getUserPresets());
-    bar.innerHTML = '';
-    all.forEach(function (p) {
-      var chip = document.createElement('button');
-      chip.className = 'preset-chip';
-      chip.textContent = p.name;
+    bar.innerHTML = all.map(function (p) {
+      var cls = 'chip' + (String(p.id).indexOf('custom-') === 0 ? ' custom' : '');
+      return '<button class="' + cls + '" data-id="' + p.id + '">' + p.name + '</button>';
+    }).join('');
+    bar.querySelectorAll('.chip').forEach(function (chip) {
       chip.onclick = function () {
-        Aurelia.setStack(p.stack.map(function (e) { return Object.assign({}, e); }));
-        renderLayerList(); renderOverlayList();
+        var p = all.find(function (x) { return x.id === chip.dataset.id; });
+        if (p) {
+          Aurelia.setStack(p.stack.map(function (e) { return Object.assign({}, e); }));
+          renderLayerList(); renderOverlayList();
+        }
       };
-      if (String(p.id).indexOf('custom-') === 0) {
+      if (String(chip.dataset.id).indexOf('custom-') === 0) {
         chip.oncontextmenu = function (e) {
           e.preventDefault();
-          if (!confirm('Delete preset "' + p.name + '"?')) return;
-          Aurelia.deleteUserPreset(p.id);
+          if (!confirm('Delete preset?')) return;
+          Aurelia.deleteUserPreset(chip.dataset.id);
           renderPresetBar();
         };
       }
-      bar.appendChild(chip);
     });
-    var addBtn = document.createElement('button');
-    addBtn.className = 'preset-add';
-    addBtn.textContent = '+ Save';
-    addBtn.onclick = function () {
-      var name = prompt('Preset name:');
-      if (!name) return;
-      Aurelia.saveUserPreset({ id: 'custom-' + Date.now(), name: name.trim(), stack: Aurelia.getStack().map(function (e) { return Object.assign({}, e); }) });
-      renderPresetBar();
-    };
-    bar.appendChild(addBtn);
   }
+  document.getElementById('savePresetBtn').onclick = function () {
+    var name = prompt('Preset name:');
+    if (!name) return;
+    Aurelia.saveUserPreset({ id: 'custom-' + Date.now(), name: name.trim(), stack: Aurelia.getStack().map(function (e) { return Object.assign({}, e); }) });
+    renderPresetBar();
+  };
 
-  /* ---------- add layer picker ---------- */
+  /* ---------- ADD LAYER PICKER ---------- */
   document.getElementById('addLayerBtn').onclick = function () {
     var m = document.createElement('div');
     m.className = 'modal open';
@@ -244,9 +292,9 @@
     });
   };
 
-  /* ---------- add marker ---------- */
+  /* ---------- ADD MARKER ---------- */
   document.getElementById('addMarkerBtn').onclick = function () {
-    Aurelia.toast('Click on the map to place a marker');
+    Aurelia.toast('Click the map to place');
     map.once('click', function (e) {
       var name = prompt('Marker name:', 'Marker ' + (Aurelia.getMarkers().length + 1));
       if (name === null) return;
@@ -255,7 +303,7 @@
     });
   };
 
-  /* ---------- topbar search ---------- */
+  /* ---------- SEARCH ---------- */
   var pinMarker = null;
   function flyToResult(r) {
     map.flyTo([r.lat, r.lng], 14, { duration: 1.2 });
@@ -264,7 +312,7 @@
   }
   Aurelia.bindSearch(document.getElementById('topbarSearch'), document.getElementById('topbarSearchResults'), flyToResult);
 
-  /* ---------- init ---------- */
+  /* ---------- INIT ---------- */
   renderLayerList();
   renderOverlayList();
   renderMarkerList();
