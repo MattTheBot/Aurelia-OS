@@ -7,77 +7,47 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="shared.css">
 <style>
-/* markup-specific */
-.map-tools {
-  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
-  display: flex; gap: 2px; padding: 3px;
-  background: rgba(251,250,246,.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-radius: var(--r);
-  box-shadow: var(--sh-2);
-  z-index: 500;
+.tool-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tool-btn {
+  height: 40px; border: 0; background: var(--paper-2);
+  border-radius: var(--r-sm); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; font-size: 9px; font-weight: 500; color: var(--ink-2);
+  text-transform: uppercase; letter-spacing: .04em;
+  transition: background .12s;
 }
-[data-theme="dark"] .map-tools { background: rgba(26,24,21,.94); }
-.map-tools .tool {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 32px; padding: 0 12px;
-  border: 0; background: transparent;
-  border-radius: var(--r-sm);
-  font: 500 12px/1 var(--font-sans);
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background .12s, color .12s;
-}
-.map-tools .tool:hover { background: var(--paper-2); color: var(--ink); }
-.map-tools .tool.on {
-  background: var(--ink); color: var(--paper);
-  font-weight: 600;
-}
+.tool-btn:hover { background: var(--paper-3); color: var(--ink); }
+.tool-btn.on { background: var(--ink); color: var(--paper); }
+.tool-btn svg { width: 14px; height: 14px; }
 
-.region-info { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; padding: 4px 0; }
-.region-info .mono { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
-.region-info .big {
-  font-family: var(--font-display); font-size: 15px; color: var(--ink);
-  margin-bottom: 4px;
-}
-
-/* geometry list */
+.geo-list { display: flex; flex-direction: column; gap: 4px; }
 .geo-row {
-  display: flex; align-items: center; gap: 7px;
-  padding: 5px 6px;
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 7px;
   border-radius: var(--r-sm);
   background: var(--paper-2);
-  margin-bottom: 4px;
+  cursor: pointer;
+  transition: background .12s;
 }
 .geo-row:hover { background: var(--paper-3); }
-.geo-dot {
-  width: 10px; height: 10px; flex: 0 0 10px;
-  background: var(--ink);
-  border-radius: 2px;
-}
-.geo-dot.line { background: transparent; border-top: 2px solid var(--ink); border-radius: 0; width: 14px; flex: 0 0 14px; height: 0; }
-.geo-dot.poly { background: transparent; border: 1.5px solid var(--ink); border-radius: 1px; width: 12px; flex: 0 0 12px; height: 12px; }
+.geo-row.selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.geo-dot { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 2px; }
 .geo-name {
   flex: 1; min-width: 0;
   border: 0; background: transparent;
   font: 500 12px/1.2 var(--font-sans);
   color: var(--ink); padding: 0;
   outline: none;
+  overflow: hidden; text-overflow: ellipsis;
 }
 .geo-name:focus { text-decoration: underline; text-decoration-color: var(--accent); }
-.geo-meta {
-  font-family: var(--font-mono); font-size: 9px; color: var(--ink-3);
-  white-space: nowrap;
-}
-.geo-btn {
-  width: 22px; height: 22px; border: 0; background: transparent;
-  border-radius: 4px; cursor: pointer; color: var(--ink-3);
-  display: grid; place-items: center; flex: 0 0 22px;
-}
+.geo-meta { font-family: var(--font-mono); font-size: 9px; color: var(--ink-3); white-space: nowrap; }
+.geo-btn { width: 20px; height: 20px; border: 0; background: transparent; border-radius: 4px; cursor: pointer; color: var(--ink-3); display: grid; place-items: center; flex: 0 0 20px; }
 .geo-btn:hover { background: var(--paper-3); color: var(--ink); }
 
-.draw-preview { opacity: 0.7; }
+.region-info { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; padding: 4px 0; }
+.region-info .mono { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
+.region-info .big { font-family: var(--font-display); font-size: 15px; color: var(--ink); margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -87,13 +57,7 @@
   <aside class="sidebar" id="sidebar"></aside>
   <main class="stage">
     <div id="map"></div>
-    <div class="map-tools" id="mapTools">
-      <button class="tool on" data-tool="select">Select</button>
-      <button class="tool" data-tool="marker">Marker</button>
-      <button class="tool" data-tool="line">Line</button>
-      <button class="tool" data-tool="polygon">Polygon</button>
-      <button class="tool" data-tool="region">Region</button>
-    </div>
+    <div class="markup-bottom-bar" id="bottomBar"></div>
     <div class="coords" id="coords">—</div>
     <div class="attribution-bar" id="attributionBar"></div>
   </main>
@@ -105,104 +69,207 @@
 (function () {
   var PANEL_HTML = `
     <div class="side-section">
+      <div class="side-head"><span>Map config</span><span class="rule"></span></div>
+      <select class="select" id="configSel"></select>
+    </div>
+    <div class="side-section">
+      <div class="side-head"><span>Tools</span><span class="rule"></span></div>
+      <div class="tool-grid" id="toolGrid">
+        <button class="tool-btn on" data-tool="select"><svg viewBox="0 0 24 24" fill="none"><path d="M4 2l9.2 7.3-4.1.7-1.5 4.4z" fill="currentColor"/></svg><span>Select</span></button>
+        <button class="tool-btn" data-tool="marker"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2a7 7 0 00-7 7c0 5.5 7 13 7 13s7-7.5 7-13a7 7 0 00-7-7zm0 9a2 2 0 110-4 2 2 0 010 4z" fill="currentColor"/></svg><span>Marker</span></button>
+        <button class="tool-btn" data-tool="line"><svg viewBox="0 0 24 24" fill="none"><path d="M3 18l5-8 5 4 8-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Line</span></button>
+        <button class="tool-btn" data-tool="polygon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 8l8-4 8 6-3 10H6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Polygon</span></button>
+        <button class="tool-btn" data-tool="region"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/></svg><span>Region</span></button>
+      </div>
+      <div class="hint" style="margin-top:8px" id="toolHint">Select an object to edit styles.</div>
+    </div>
+    <div class="side-section">
       <div class="side-head"><span>Region</span><span class="rule"></span></div>
-      <div id="regionInfo" class="empty-note">No region locked. Use the Region tool to draw one.</div>
-      <button class="btn btn-sm btn-block" id="clearRegionBtn" style="display:none;margin-top:8px">Clear region</button>
+      <div id="regionInfo" class="empty-note">No region locked. Draw one with the Region tool.</div>
     </div>
     <div class="side-section">
       <div class="side-head"><span>Markers</span><span class="count" id="markerCount">0</span><span class="rule"></span></div>
-      <div id="markerList"></div>
+      <div class="geo-list" id="markerList"></div>
     </div>
     <div class="side-section">
       <div class="side-head"><span>Lines</span><span class="count" id="lineCount">0</span><span class="rule"></span></div>
-      <div id="lineList"></div>
+      <div class="geo-list" id="lineList"></div>
     </div>
     <div class="side-section">
       <div class="side-head"><span>Polygons</span><span class="count" id="polygonCount">0</span><span class="rule"></span></div>
-      <div id="polygonList"></div>
+      <div class="geo-list" id="polygonList"></div>
     </div>
     <div class="side-section">
-      <div class="side-head"><span>Export</span><span class="rule"></span></div>
-      <button class="btn btn-primary btn-block" id="exportBtn">Export GeoJSON</button>
-      <div class="hint" style="margin-top:8px">Downloads all markers, lines, and polygons.</div>
+      <div class="side-head"><span>Save &amp; export</span><span class="rule"></span></div>
+      <button class="btn btn-primary btn-block" id="saveMarkupBtn">Save to Library</button>
+      <button class="btn btn-block" id="exportBtn" style="margin-top:6px">Export GeoJSON</button>
     </div>`;
 
   Aurelia.boot({ mode: 'markup', search: false, panelHtml: PANEL_HTML });
 
+  /* ---------- CONFIG ---------- */
+  var configSel = document.getElementById('configSel');
+  var allPresets = [{ id: '', name: 'Default' }].concat(Aurelia.BUILTIN_PRESETS).concat(Aurelia.getUserPresets());
+  var savedCfg = Aurelia.getModeConfig('markup');
+  configSel.innerHTML = allPresets.map(function (p) {
+    return '<option value="' + p.id + '"' + (savedCfg === p.id || (!savedCfg && !p.id) ? ' selected' : '') + '>' + p.name + '</option>';
+  }).join('');
+  configSel.onchange = function () {
+    Aurelia.setModeConfig('markup', configSel.value || null);
+    location.reload();
+  };
+  var modeStack = Aurelia.getModeStack('markup');
+
+  /* ---------- MAP ---------- */
   var ms = Aurelia.getMapState();
   var map = L.map('map', { center: ms.center, zoom: ms.zoom, zoomControl: false, minZoom: 2, maxZoom: 22, zoomSnap: 0.5 });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
-  Aurelia.bindStackToMap(map, 'attributionBar');
-  Aurelia.bindMarkersToMap(map, { onClick: function (m) { selectByClick('marker', m); } });
-  Aurelia.bindLinesToMap(map, { onClick: function (l) { selectByClick('line', l); } });
-  Aurelia.bindPolygonsToMap(map, { onClick: function (p) { selectByClick('polygon', p); } });
-  Aurelia.bindRegionToMap(map, { color: '#1A1A18' });
-
+  Aurelia.bindStackToMap(map, 'attributionBar', modeStack);
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
 
-  /* ============ TOOLS ============ */
+  /* ---------- STATE ---------- */
   var currentTool = 'select';
+  var selection = null;
+  var snapEnabled = true;
   var linePts = [];
+  var lineSnapped = {};
   var linePreview = null;
   var polygonPts = [];
+  var polygonSnapped = {};
   var polygonPreview = null;
   var regionStart = null;
   var regionPreview = null;
   var drawingRegion = false;
   var clickTimer = null;
 
-  function cancelDrawing() {
-    if (linePreview) { map.removeLayer(linePreview); linePreview = null; }
-    if (polygonPreview) { map.removeLayer(polygonPreview); polygonPreview = null; }
-    if (regionPreview) { map.removeLayer(regionPreview); regionPreview = null; }
-    linePts = [];
-    polygonPts = [];
-    regionStart = null;
-    drawingRegion = false;
-    clearTimeout(clickTimer);
-    map.getContainer().style.cursor = '';
+  /* ---------- BIND MARKERS (drag + click) ---------- */
+  Aurelia.bindMarkersToMap(map, {
+    onClick: function (m) {
+      if (currentTool === 'select') { selectObject('marker', m.id); }
+    },
+    onDragEnd: function (m, pos) {
+      Aurelia.markersUpdate(m.id, { lat: pos.lat, lng: pos.lng });
+      propagateMarkerMove(m.id, pos.lat, pos.lng);
+    }
+  });
+  Aurelia.bindLinesToMap(map, { onClick: function (l) { if (currentTool === 'select') selectObject('line', l.id); } });
+  Aurelia.bindPolygonsToMap(map, { onClick: function (p) { if (currentTool === 'select') selectObject('polygon', p.id); } });
+  var regionBinding = Aurelia.bindRegionToMap(map, { color: '#1A1A18', lockMap: true, shadeOutside: true });
+
+  /* ---------- PARAMETRIC: marker move → update attached vertices ---------- */
+  function propagateMarkerMove(markerId, lat, lng) {
+    Aurelia.getLines().forEach(function (line) {
+      var changed = false;
+      var newCoords = line.coords.map(function (c, i) {
+        var snap = line.snappedTo && line.snappedTo[i];
+        if (snap && snap.type === 'marker' && snap.id === markerId) {
+          changed = true;
+          return [lat, lng];
+        }
+        return c;
+      });
+      if (changed) Aurelia.linesUpdate(line.id, { coords: newCoords });
+    });
+    Aurelia.getPolygons().forEach(function (poly) {
+      var changed = false;
+      var newCoords = poly.coords.map(function (c, i) {
+        var snap = poly.snappedTo && poly.snappedTo[i];
+        if (snap && snap.type === 'marker' && snap.id === markerId) {
+          changed = true;
+          return [lat, lng];
+        }
+        return c;
+      });
+      if (changed) Aurelia.polygonsUpdate(poly.id, { coords: newCoords });
+    });
   }
 
-  document.querySelectorAll('.map-tools .tool').forEach(function (btn) {
+  /* ---------- SNAP TARGET FINDER ---------- */
+  function findSnapTarget(latlng, excludeVertices) {
+    if (!snapEnabled) return null;
+    var zoom = map.getZoom();
+    var metersPerPx = 40075016 * Math.cos(latlng.lat * Math.PI / 180) / (256 * Math.pow(2, zoom));
+    var snapRadiusM = 16 * metersPerPx;
+
+    var nearest = null, nearestDist = Infinity;
+    Aurelia.getMarkers().forEach(function (m) {
+      var d = latlng.distanceTo(L.latLng(m.lat, m.lng));
+      if (d < snapRadiusM && d < nearestDist) {
+        nearestDist = d;
+        nearest = { lat: m.lat, lng: m.lng, ref: { type: 'marker', id: m.id } };
+      }
+    });
+
+    if (!nearest) {
+      Aurelia.getLines().forEach(function (line) {
+        line.coords.forEach(function (c, i) {
+          if (excludeVertices && excludeVertices.lineId === line.id && excludeVertices.startFrom <= i && i < excludeVertices.upTo) return;
+          var d = latlng.distanceTo(L.latLng(c[0], c[1]));
+          if (d < snapRadiusM && d < nearestDist) {
+            nearestDist = d;
+            nearest = { lat: c[0], lng: c[1], ref: { type: 'line-vertex', lineId: line.id, vertexIndex: i } };
+          }
+        });
+      });
+    }
+    return nearest;
+  }
+
+  /* ---------- TOOL SWITCH ---------- */
+  document.querySelectorAll('.tool-btn').forEach(function (btn) {
     btn.onclick = function () {
       cancelDrawing();
       currentTool = btn.dataset.tool;
-      document.querySelectorAll('.map-tools .tool').forEach(function (b) { b.classList.toggle('on', b === btn); });
-      /* double-click zoom off during drawing tools */
+      document.querySelectorAll('.tool-btn').forEach(function (b) { b.classList.toggle('on', b === btn); });
       if (currentTool === 'line' || currentTool === 'polygon' || currentTool === 'region') {
         map.doubleClickZoom.disable();
       } else {
         map.doubleClickZoom.enable();
       }
+      var hints = {
+        select: 'Select an object to edit styles.',
+        marker: 'Click the map to place a marker.',
+        line: 'Click to add points. Double-click to finish. Escape cancels.',
+        polygon: 'Click to add points. Double-click to close. Escape cancels.',
+        region: 'Drag to lock a region. Clears on new drag.'
+      };
+      document.getElementById('toolHint').textContent = hints[currentTool] || '';
     };
   });
 
-  function selectByClick(type, item) {
-    if (currentTool !== 'select') return;
-    /* zoom to item */
-    if (type === 'marker') {
-      map.setView([item.lat, item.lng], Math.max(map.getZoom(), 14));
-    } else if (type === 'line' || type === 'polygon') {
-      var b = L.latLngBounds(item.coords);
-      map.fitBounds(b, { padding: [40, 40] });
-    }
+  function cancelDrawing() {
+    if (linePreview) { map.removeLayer(linePreview); linePreview = null; }
+    if (polygonPreview) { map.removeLayer(polygonPreview); polygonPreview = null; }
+    if (regionPreview) { map.removeLayer(regionPreview); regionPreview = null; }
+    linePts = []; lineSnapped = {};
+    polygonPts = []; polygonSnapped = {};
+    regionStart = null;
+    drawingRegion = false;
+    clearTimeout(clickTimer);
   }
 
-  /* ============ MAP CLICK HANDLERS ============ */
+  /* ---------- MAP CLICKS ---------- */
   map.on('click', function (e) {
     if (currentTool === 'marker') {
-      var count = Aurelia.getMarkers().length + 1;
-      Aurelia.markersAdd({ lat: e.latlng.lat, lng: e.latlng.lng, name: 'Marker ' + count });
-      renderMarkerList();
+      Aurelia.openMarkerDialog({ lat: e.latlng.lat, lng: e.latlng.lng, name: 'Marker ' + (Aurelia.getMarkers().length + 1), shape: 'square', color: '#1A1A18' }, {
+        isNew: true,
+        onSave: function (m) { Aurelia.markersAdd(m); renderMarkerList(); }
+      });
     } else if (currentTool === 'line') {
       clearTimeout(clickTimer);
       clickTimer = setTimeout(function () {
-        linePts.push([e.latlng.lat, e.latlng.lng]);
+        var snap = findSnapTarget(e.latlng, { lineId: null });
+        var pt, snapRef = null;
+        if (snap) { pt = [snap.lat, snap.lng]; snapRef = snap.ref; }
+        else { pt = [e.latlng.lat, e.latlng.lng]; }
+        var idx = linePts.length;
+        linePts.push(pt);
+        if (snapRef) lineSnapped[idx] = snapRef;
         if (!linePreview) {
-          linePreview = L.polyline(linePts, { color: '#1A1A18', weight: 2.5, dashArray: '4 3', className: 'draw-preview' }).addTo(map);
+          linePreview = L.polyline(linePts, { color: '#1A1A18', weight: 2, dashArray: '4 3', opacity: 0.7 }).addTo(map);
         } else {
           linePreview.setLatLngs(linePts);
         }
@@ -210,13 +277,23 @@
     } else if (currentTool === 'polygon') {
       clearTimeout(clickTimer);
       clickTimer = setTimeout(function () {
-        polygonPts.push([e.latlng.lat, e.latlng.lng]);
+        var snap = findSnapTarget(e.latlng, null);
+        var pt, snapRef = null;
+        if (snap) { pt = [snap.lat, snap.lng]; snapRef = snap.ref; }
+        else { pt = [e.latlng.lat, e.latlng.lng]; }
+        var idx = polygonPts.length;
+        polygonPts.push(pt);
+        if (snapRef) polygonSnapped[idx] = snapRef;
         if (!polygonPreview) {
-          polygonPreview = L.polygon(polygonPts, { color: '#1A1A18', weight: 2, fillOpacity: 0.08, dashArray: '4 3', className: 'draw-preview' }).addTo(map);
+          polygonPreview = L.polygon(polygonPts, { color: '#1A1A18', weight: 2, fillOpacity: 0.1, dashArray: '4 3', opacity: 0.7 }).addTo(map);
         } else {
           polygonPreview.setLatLngs(polygonPts);
         }
       }, 220);
+    } else if (currentTool === 'select') {
+      selection = null;
+      renderAllLists();
+      renderBottomBar();
     }
   });
 
@@ -224,22 +301,43 @@
     clearTimeout(clickTimer);
     if (currentTool === 'line' && linePts.length >= 2) {
       map.removeLayer(linePreview);
+      /* auto-close if last point near first */
+      var closed = false;
+      if (linePts.length >= 3) {
+        var zoom = map.getZoom();
+        var mpp = 40075016 * Math.cos(linePts[0][0] * Math.PI / 180) / (256 * Math.pow(2, zoom));
+        var d = L.latLng(linePts[0][0], linePts[0][1]).distanceTo(L.latLng(linePts[linePts.length - 1][0], linePts[linePts.length - 1][1]));
+        if (d < 16 * mpp) closed = true;
+      }
       var count = Aurelia.getLines().length + 1;
-      Aurelia.linesAdd({ coords: linePts.slice(), name: 'Line ' + count });
-      linePts = []; linePreview = null;
+      Aurelia.linesAdd({
+        coords: linePts.slice(),
+        snappedTo: Object.assign({}, lineSnapped),
+        closed: closed,
+        name: 'Line ' + count,
+        color: '#1A1A18',
+        width: 2.5,
+        pattern: 'solid',
+        lineType: 'straight'
+      });
+      linePts = []; lineSnapped = {}; linePreview = null;
       renderLineList();
-      Aurelia.toast('Line added');
+      Aurelia.toast(closed ? 'Closed — filled as polygon' : 'Line added');
     } else if (currentTool === 'polygon' && polygonPts.length >= 3) {
       map.removeLayer(polygonPreview);
       var count = Aurelia.getPolygons().length + 1;
-      Aurelia.polygonsAdd({ coords: polygonPts.slice(), name: 'Area ' + count });
-      polygonPts = []; polygonPreview = null;
+      Aurelia.polygonsAdd({
+        coords: polygonPts.slice(),
+        snappedTo: Object.assign({}, polygonSnapped),
+        name: 'Area ' + count
+      });
+      polygonPts = []; polygonSnapped = {}; polygonPreview = null;
       renderPolygonList();
       Aurelia.toast('Polygon added');
     }
   });
 
-  /* ============ REGION DRAW (mousedown/mousemove/mouseup) ============ */
+  /* ---------- REGION ---------- */
   map.on('mousedown', function (e) {
     if (currentTool !== 'region') return;
     if (e.originalEvent.button !== 0) return;
@@ -250,12 +348,10 @@
     }).addTo(map);
     map.dragging.disable();
   });
-
   map.on('mousemove', function (e) {
     if (!drawingRegion || !regionPreview) return;
     regionPreview.setBounds(L.latLngBounds(regionStart, e.latlng));
   });
-
   map.on('mouseup', function (e) {
     if (!drawingRegion || !regionPreview) return;
     drawingRegion = false;
@@ -270,25 +366,25 @@
     Aurelia.toast('Region locked');
   });
 
-  /* ============ ESC to cancel ============ */
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       cancelDrawing();
-      document.querySelectorAll('.map-tools .tool').forEach(function (b) { b.classList.toggle('on', b.dataset.tool === 'select'); });
+      document.querySelectorAll('.tool-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.tool === 'select'); });
       currentTool = 'select';
       map.doubleClickZoom.enable();
+      selection = null;
+      renderAllLists();
+      renderBottomBar();
     }
   });
 
-  /* ============ REGION INFO ============ */
+  /* ---------- REGION INFO ---------- */
   function renderRegionInfo() {
     var el = document.getElementById('regionInfo');
-    var btn = document.getElementById('clearRegionBtn');
     var r = Aurelia.getRegion();
     if (!r || !r.bounds) {
       el.className = 'empty-note';
-      el.textContent = 'No region locked. Use the Region tool to draw one.';
-      btn.style.display = 'none';
+      el.textContent = 'No region locked. Draw one with the Region tool.';
       return;
     }
     var sw = r.bounds[0], ne = r.bounds[1];
@@ -297,50 +393,70 @@
     var lngKm = (ne[1] - sw[1]) * 111.32 * Math.cos(cLat * Math.PI / 180);
     el.className = 'region-info';
     el.innerHTML = '<div class="big">' + latKm.toFixed(1) + ' × ' + lngKm.toFixed(1) + ' km</div>'
-      + '<div class="mono">' + cLat.toFixed(4) + ', ' + cLng.toFixed(4) + '</div>';
-    btn.style.display = '';
-    btn.onclick = function () {
+      + '<div class="mono">' + cLat.toFixed(4) + ', ' + cLng.toFixed(4) + '</div>'
+      + '<button class="btn btn-sm btn-block" id="clearRegionBtn" style="margin-top:8px">Clear region</button>';
+    document.getElementById('clearRegionBtn').onclick = function () {
       Aurelia.setRegion(null);
       renderRegionInfo();
       Aurelia.toast('Region cleared');
     };
   }
 
-  /* ============ MARKER LIST ============ */
+  /* ---------- SELECTION ---------- */
+  function selectObject(type, id) {
+    selection = { type: type, id: id };
+    renderAllLists();
+    renderBottomBar();
+  }
+
+  /* ---------- LISTS ---------- */
   function renderMarkerList() {
     var el = document.getElementById('markerList');
     var markers = Aurelia.getMarkers();
     document.getElementById('markerCount').textContent = markers.length;
-    if (!markers.length) { el.innerHTML = '<div class="empty-note">Use the Marker tool to place points.</div>'; return; }
+    if (!markers.length) { el.innerHTML = '<div class="empty-note">Use the Marker tool.</div>'; return; }
     el.innerHTML = markers.map(function (m) {
-      return '<div class="geo-row" data-id="' + m.id + '">'
-        + '<span class="geo-dot"></span>'
+      var sel = selection && selection.type === 'marker' && selection.id === m.id;
+      var color = m.color || '#1A1A18';
+      return '<div class="geo-row' + (sel ? ' selected' : '') + '" data-id="' + m.id + '">'
+        + '<span class="geo-dot" style="background:' + color + '"></span>'
         + '<input class="geo-name" value="' + (m.name || '').replace(/"/g, '&quot;') + '">'
+        + '<button class="geo-btn" data-act="edit" title="Edit">✎</button>'
         + '<button class="geo-btn" data-act="del" title="Remove">×</button>'
         + '</div>';
     }).join('');
     el.querySelectorAll('.geo-row').forEach(function (row) {
       var id = row.dataset.id;
-      row.querySelector('.geo-name').onchange = function (e) {
-        Aurelia.markersUpdate(id, { name: e.target.value });
+      row.onclick = function (e) { if (!e.target.closest('input,button')) selectObject('marker', id); };
+      row.querySelector('.geo-name').onchange = function (e) { Aurelia.markersUpdate(id, { name: e.target.value }); };
+      row.querySelector('[data-act="edit"]').onclick = function (e) {
+        e.stopPropagation();
+        var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
+        if (m) Aurelia.openMarkerDialog(m, {
+          onSave: function (u) { Aurelia.markersUpdate(id, u); propagateMarkerMove(id, u.lat, u.lng); renderMarkerList(); },
+          onDelete: function () { Aurelia.markersRemove(id); renderMarkerList(); }
+        });
       };
-      row.querySelector('[data-act="del"]').onclick = function () {
+      row.querySelector('[data-act="del"]').onclick = function (e) {
+        e.stopPropagation();
         Aurelia.markersRemove(id);
+        if (selection && selection.id === id) selection = null;
         renderMarkerList();
+        renderBottomBar();
       };
     });
   }
 
-  /* ============ LINE LIST ============ */
   function renderLineList() {
     var el = document.getElementById('lineList');
     var lines = Aurelia.getLines();
     document.getElementById('lineCount').textContent = lines.length;
-    if (!lines.length) { el.innerHTML = '<div class="empty-note">Use the Line tool. Click to add points, double-click to finish.</div>'; return; }
+    if (!lines.length) { el.innerHTML = '<div class="empty-note">Use the Line tool.</div>'; return; }
     el.innerHTML = lines.map(function (l) {
+      var sel = selection && selection.type === 'line' && selection.id === l.id;
       var len = polylineLength(l.coords);
-      return '<div class="geo-row" data-id="' + l.id + '">'
-        + '<span class="geo-dot line"></span>'
+      return '<div class="geo-row' + (sel ? ' selected' : '') + '" data-id="' + l.id + '">'
+        + '<span class="geo-dot" style="background:' + (l.color || '#1A1A18') + '"></span>'
         + '<input class="geo-name" value="' + (l.name || '').replace(/"/g, '&quot;') + '">'
         + '<span class="geo-meta">' + len.toFixed(2) + ' km</span>'
         + '<button class="geo-btn" data-act="del" title="Remove">×</button>'
@@ -348,26 +464,27 @@
     }).join('');
     el.querySelectorAll('.geo-row').forEach(function (row) {
       var id = row.dataset.id;
-      row.querySelector('.geo-name').onchange = function (e) {
-        Aurelia.linesUpdate(id, { name: e.target.value });
-      };
-      row.querySelector('[data-act="del"]').onclick = function () {
+      row.onclick = function (e) { if (!e.target.closest('input,button')) selectObject('line', id); };
+      row.querySelector('.geo-name').onchange = function (e) { Aurelia.linesUpdate(id, { name: e.target.value }); };
+      row.querySelector('[data-act="del"]').onclick = function (e) {
+        e.stopPropagation();
         Aurelia.linesRemove(id);
-        renderLineList();
+        if (selection && selection.id === id) selection = null;
+        renderLineList(); renderBottomBar();
       };
     });
   }
 
-  /* ============ POLYGON LIST ============ */
   function renderPolygonList() {
     var el = document.getElementById('polygonList');
     var polys = Aurelia.getPolygons();
     document.getElementById('polygonCount').textContent = polys.length;
-    if (!polys.length) { el.innerHTML = '<div class="empty-note">Use the Polygon tool. Click points, double-click to close.</div>'; return; }
+    if (!polys.length) { el.innerHTML = '<div class="empty-note">Use the Polygon tool or close a line.</div>'; return; }
     el.innerHTML = polys.map(function (p) {
+      var sel = selection && selection.type === 'polygon' && selection.id === p.id;
       var area = polygonArea(p.coords);
-      return '<div class="geo-row" data-id="' + p.id + '">'
-        + '<span class="geo-dot poly"></span>'
+      return '<div class="geo-row' + (sel ? ' selected' : '') + '" data-id="' + p.id + '">'
+        + '<span class="geo-dot" style="background:' + (p.fillColor || '#1A1A18') + '"></span>'
         + '<input class="geo-name" value="' + (p.name || '').replace(/"/g, '&quot;') + '">'
         + '<span class="geo-meta">' + area.toFixed(2) + ' km²</span>'
         + '<button class="geo-btn" data-act="del" title="Remove">×</button>'
@@ -375,22 +492,135 @@
     }).join('');
     el.querySelectorAll('.geo-row').forEach(function (row) {
       var id = row.dataset.id;
-      row.querySelector('.geo-name').onchange = function (e) {
-        Aurelia.polygonsUpdate(id, { name: e.target.value });
-      };
-      row.querySelector('[data-act="del"]').onclick = function () {
+      row.onclick = function (e) { if (!e.target.closest('input,button')) selectObject('polygon', id); };
+      row.querySelector('.geo-name').onchange = function (e) { Aurelia.polygonsUpdate(id, { name: e.target.value }); };
+      row.querySelector('[data-act="del"]').onclick = function (e) {
+        e.stopPropagation();
         Aurelia.polygonsRemove(id);
-        renderPolygonList();
+        if (selection && selection.id === id) selection = null;
+        renderPolygonList(); renderBottomBar();
       };
     });
   }
 
-  /* ============ GEOMETRY MATH ============ */
+  function renderAllLists() { renderMarkerList(); renderLineList(); renderPolygonList(); }
+
+  /* ---------- CONTEXTUAL BOTTOM BAR ---------- */
+  var COLORS = ['#1A1A18', '#B91C1C', '#1D4ED8', '#047857', '#7C3AED', '#C2410C'];
+  var PATTERNS = ['solid', 'dotted', 'dashed', 'dashdot'];
+  var LINE_TYPES = [
+    { id: 'straight', name: 'Straight' },
+    { id: 'spline', name: 'Spline' },
+    { id: 'construction', name: 'Construction' }
+  ];
+  var WIDTHS = [1.5, 2.5, 4, 6];
+
+  function renderBottomBar() {
+    var bar = document.getElementById('bottomBar');
+    if (!selection) {
+      bar.innerHTML = '<span class="bar-hint">' + (currentTool === 'select' ? 'Select an object to edit' : 'Drawing — click map') + '</span>'
+        + '<span class="bar-sep"></span>'
+        + '<button class="bar-btn' + (snapEnabled ? ' on' : '') + '" id="snapToggle">Snap ' + (snapEnabled ? 'on' : 'off') + '</button>';
+      document.getElementById('snapToggle').onclick = function () { snapEnabled = !snapEnabled; renderBottomBar(); };
+      return;
+    }
+
+    if (selection.type === 'marker') {
+      var m = Aurelia.getMarkers().find(function (x) { return x.id === selection.id; });
+      if (!m) { selection = null; renderBottomBar(); return; }
+      bar.innerHTML = '<span class="bar-hint">Marker</span>'
+        + '<span class="bar-sep"></span>'
+        + COLORS.map(function (c) {
+          return '<button class="bar-color' + ((m.color || '#1A1A18') === c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '"></button>';
+        }).join('')
+        + '<span class="bar-sep"></span>'
+        + '<button class="bar-btn" id="editMarkerBtn">Edit…</button>';
+      bar.querySelectorAll('.bar-color').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.markersUpdate(m.id, { color: btn.dataset.c }); renderMarkerList(); renderBottomBar(); };
+      });
+      document.getElementById('editMarkerBtn').onclick = function () {
+        Aurelia.openMarkerDialog(m, {
+          onSave: function (u) { Aurelia.markersUpdate(m.id, u); propagateMarkerMove(m.id, u.lat, u.lng); renderMarkerList(); },
+          onDelete: function () { Aurelia.markersRemove(m.id); selection = null; renderMarkerList(); renderBottomBar(); }
+        });
+      };
+      return;
+    }
+
+    if (selection.type === 'line') {
+      var l = Aurelia.getLines().find(function (x) { return x.id === selection.id; });
+      if (!l) { selection = null; renderBottomBar(); return; }
+      var curType = l.lineType || 'straight';
+      var curPat = l.pattern || 'solid';
+      var curW = l.width || 2.5;
+      bar.innerHTML = '<span class="bar-hint">Line</span>'
+        + '<span class="bar-sep"></span>'
+        + COLORS.map(function (c) {
+          return '<button class="bar-color' + ((l.color || '#1A1A18') === c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '"></button>';
+        }).join('')
+        + '<span class="bar-sep"></span>'
+        + LINE_TYPES.map(function (t) {
+          return '<button class="bar-btn' + (curType === t.id ? ' on' : '') + '" data-t="' + t.id + '">' + t.name + '</button>';
+        }).join('')
+        + '<span class="bar-sep"></span>'
+        + PATTERNS.map(function (p) {
+          return '<button class="bar-btn' + (curPat === p ? ' on' : '') + '" data-p="' + p + '">' + p + '</button>';
+        }).join('')
+        + '<span class="bar-sep"></span>'
+        + WIDTHS.map(function (w) {
+          return '<button class="bar-btn' + (curW === w ? ' on' : '') + '" data-w="' + w + '">' + w + '</button>';
+        }).join('');
+      bar.querySelectorAll('.bar-color').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.linesUpdate(l.id, { color: btn.dataset.c }); renderLineList(); renderBottomBar(); };
+      });
+      bar.querySelectorAll('[data-t]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.linesUpdate(l.id, { lineType: btn.dataset.t }); renderBottomBar(); };
+      });
+      bar.querySelectorAll('[data-p]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.linesUpdate(l.id, { pattern: btn.dataset.p }); renderBottomBar(); };
+      });
+      bar.querySelectorAll('[data-w]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.linesUpdate(l.id, { width: parseFloat(btn.dataset.w) }); renderBottomBar(); };
+      });
+      return;
+    }
+
+    if (selection.type === 'polygon') {
+      var p = Aurelia.getPolygons().find(function (x) { return x.id === selection.id; });
+      if (!p) { selection = null; renderBottomBar(); return; }
+      bar.innerHTML = '<span class="bar-hint">Polygon</span>'
+        + '<span class="bar-sep"></span>'
+        + COLORS.map(function (c) {
+          return '<button class="bar-color' + ((p.fillColor || '#1A1A18') === c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '"></button>';
+        }).join('')
+        + '<span class="bar-sep"></span>'
+        + '<button class="bar-btn' + (p.fusion ? ' on' : '') + '" id="fusionToggle">Fusion ' + (p.fusion ? 'on' : 'off') + '</button>'
+        + (p.fusion ? '<span class="bar-sep"></span>' + COLORS.slice(1, 3).map(function (c, idx) {
+          return '<button class="bar-color" data-fa="' + c + '" style="background:' + c + '"></button>';
+        }).join('') + '<span class="bar-sep"></span>' + COLORS.slice(3, 5).map(function (c) {
+          return '<button class="bar-color" data-fb="' + c + '" style="background:' + c + '"></button>';
+        }).join('') : '');
+      bar.querySelectorAll('.bar-color[data-c]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.polygonsUpdate(p.id, { fillColor: btn.dataset.c, strokeColor: btn.dataset.c }); renderPolygonList(); renderBottomBar(); };
+      });
+      document.getElementById('fusionToggle').onclick = function () {
+        Aurelia.polygonsUpdate(p.id, { fusion: !p.fusion });
+        renderBottomBar();
+      };
+      bar.querySelectorAll('[data-fa]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.polygonsUpdate(p.id, { fusionA: btn.dataset.fa }); renderBottomBar(); };
+      });
+      bar.querySelectorAll('[data-fb]').forEach(function (btn) {
+        btn.onclick = function () { Aurelia.polygonsUpdate(p.id, { fusionB: btn.dataset.fb }); renderBottomBar(); };
+      });
+      return;
+    }
+  }
+
+  /* ---------- MATH ---------- */
   function polylineLength(coords) {
     var d = 0;
-    for (var i = 1; i < coords.length; i++) {
-      d += haversine(coords[i-1][0], coords[i-1][1], coords[i][0], coords[i][1]);
-    }
+    for (var i = 1; i < coords.length; i++) d += haversine(coords[i-1][0], coords[i-1][1], coords[i][0], coords[i][1]);
     return d;
   }
   function haversine(lat1, lng1, lat2, lng2) {
@@ -401,66 +631,78 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
   function polygonArea(coords) {
-    /* spherical excess approximation for small polygons */
     var avgLat = coords.reduce(function (s, c) { return s + c[0]; }, 0) / coords.length;
     var latM = 111.32, lngM = 111.32 * Math.cos(avgLat * Math.PI / 180);
     var area = 0;
     for (var i = 0; i < coords.length; i++) {
-      var a = coords[i];
-      var b = coords[(i + 1) % coords.length];
+      var a = coords[i], b = coords[(i + 1) % coords.length];
       area += (a[1] * b[0] - b[1] * a[0]);
     }
     return Math.abs(area) / 2 * latM * lngM;
   }
 
-  /* ============ EXPORT ============ */
+  /* ---------- SAVE MARKUP ---------- */
+  document.getElementById('saveMarkupBtn').onclick = function () {
+    var name = prompt('Markup name:', 'Markup ' + new Date().toISOString().slice(0, 10));
+    if (!name) return;
+    var m = Aurelia.getMarkers(), l = Aurelia.getLines(), p = Aurelia.getPolygons(), r = Aurelia.getRegion();
+    Aurelia.saveMarkupArtifact({
+      name: name.trim(),
+      markers: m,
+      lines: l,
+      polygons: p,
+      region: r,
+      stats: { markers: m.length, lines: l.length, polygons: p.length }
+    });
+    Aurelia.toast('Saved to Library');
+  };
+
+  /* ---------- EXPORT ---------- */
   document.getElementById('exportBtn').onclick = function () {
     var features = [];
     Aurelia.getMarkers().forEach(function (m) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [m.lng, m.lat] },
-        properties: { name: m.name || '', type: 'marker' }
-      });
+      features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [m.lng, m.lat] }, properties: { name: m.name || '', type: 'marker', shape: m.shape, color: m.color, note: m.note } });
     });
     Aurelia.getLines().forEach(function (l) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: l.coords.map(function (c) { return [c[1], c[0]]; }) },
-        properties: { name: l.name || '', type: 'line' }
-      });
+      if (l.lineType === 'construction') return;
+      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: l.coords.map(function (c) { return [c[1], c[0]]; }) }, properties: { name: l.name || '', type: 'line', color: l.color, width: l.width, pattern: l.pattern, lineType: l.lineType } });
     });
     Aurelia.getPolygons().forEach(function (p) {
       var ring = p.coords.map(function (c) { return [c[1], c[0]]; });
       ring.push(ring[0]);
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Polygon', coordinates: [ring] },
-        properties: { name: p.name || '', type: 'polygon' }
-      });
+      features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: { name: p.name || '', type: 'polygon', strokeColor: p.strokeColor, fillColor: p.fillColor } });
     });
-
     if (!features.length) { Aurelia.toast('Nothing to export'); return; }
-
     var fc = { type: 'FeatureCollection', features: features };
     var blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
     a.download = 'aurelia-markup-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.geojson';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     Aurelia.toast('Exported ' + features.length + ' feature' + (features.length === 1 ? '' : 's'));
   };
 
-  /* ============ INIT ============ */
+  /* ---------- INIT ---------- */
   if (map.getZoom() < 12) map.setZoom(13);
+  /* load pending markup from Library if present */
+  var pending = Aurelia.load('aurelia.pendingMarkup', null);
+  if (pending) {
+    Aurelia.Storage.remove('aurelia.pendingMarkup');
+    var artifact = Aurelia.getSavedMarkup(pending);
+    if (artifact) {
+      Aurelia.setMarkers(artifact.markers || []);
+      Aurelia.setLines(artifact.lines || []);
+      Aurelia.setPolygons(artifact.polygons || []);
+      Aurelia.setRegion(artifact.region || null);
+      regionBinding.refresh();
+      Aurelia.toast('Loaded markup: ' + artifact.name);
+    }
+  }
   renderRegionInfo();
-  renderMarkerList();
-  renderLineList();
-  renderPolygonList();
+  renderAllLists();
+  renderBottomBar();
 })();
 </script>
 </body>
