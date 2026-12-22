@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia — Library</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
+<div id="topbar"></div>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="stage" style="overflow-y: auto;">
+    <div class="library-page" style="position: static; inset: auto;">
+      <div class="library-inner">
+
+        <div class="library-head">
+          <h1>Library</h1>
+          <p>saved items &amp; data</p>
+        </div>
+
+        <section class="library-section">
+          <h2>Facts<span class="rule"></span></h2>
+          <div class="facts">
+            <div class="fact"><div class="fact-lbl">Markers</div><div class="fact-val" id="factMarkers">0</div><div class="fact-sub">on the map</div></div>
+            <div class="fact"><div class="fact-lbl">Lines</div><div class="fact-val" id="factLines">0</div><div class="fact-sub">drawn</div></div>
+            <div class="fact"><div class="fact-lbl">Polygons</div><div class="fact-val" id="factPolygons">0</div><div class="fact-sub">closed</div></div>
+            <div class="fact"><div class="fact-lbl">Storage</div><div class="fact-val" id="factStorage">0</div><div class="fact-sub">KB used</div></div>
+          </div>
+        </section>
+
+        <section class="library-section">
+          <h2>Saved markups<span class="count" id="markupsCount">0</span><span class="rule"></span></h2>
+          <div class="library-grid" id="markupsGrid"></div>
+        </section>
+
+        <section class="library-section">
+          <h2>Saved sheets<span class="count" id="sheetsCount">0</span><span class="rule"></span></h2>
+          <div class="library-grid" id="sheetsGrid"></div>
+        </section>
+
+        <section class="library-section">
+          <h2>Presets<span class="count" id="presetsCount">0</span><span class="rule"></span></h2>
+          <div class="library-grid" id="presetsGrid"></div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="shared.js"></script>
+<script>
+(function () {
+  var PANEL_HTML = `
+    <div class="side-section">
+      <div class="side-head"><span>Library</span><span class="rule"></span></div>
+      <div class="empty-note">Everything you save across the app lives here: markups, sheet layouts, presets. Open the map to place markers, draw lines, and change layers.</div>
+    </div>
+    <div class="side-section">
+      <div class="side-head"><span>Danger zone</span><span class="rule"></span></div>
+      <button class="btn btn-block btn-sm" id="clearAllBtn" style="color:var(--ink-3)">Clear all data</button>
+      <div class="hint" style="margin-top:8px">Removes presets, markups, sheets, markers, lines, polygons, region, settings.</div>
+    </div>`;
+
+  Aurelia.boot({ mode: 'library', search: false, panelHtml: PANEL_HTML });
+
+  /* ---------- FACTS ---------- */
+  function renderFacts() {
+    document.getElementById('factMarkers').textContent = Aurelia.getMarkers().length;
+    document.getElementById('factLines').textContent = Aurelia.getLines().length;
+    document.getElementById('factPolygons').textContent = Aurelia.getPolygons().length;
+    var total = 0;
+    try {
+      Aurelia.Storage.keys().forEach(function (k) {
+        var v = Aurelia.Storage.get(k, null);
+        total += JSON.stringify(v).length;
+      });
+    } catch (e) {}
+    document.getElementById('factStorage').textContent = (total / 1024).toFixed(1);
+  }
+
+  /* ---------- SAVED MARKUPS ---------- */
+  function renderMarkups() {
+    var grid = document.getElementById('markupsGrid');
+    var list = Aurelia.getSavedMarkups();
+    document.getElementById('markupsCount').textContent = list.length;
+    if (!list.length) { grid.innerHTML = '<div class="lib-empty">No saved markups yet. Open Markup, draw, and click Save.</div>'; return; }
+    grid.innerHTML = list.map(function (m) {
+      var date = (m.createdAt || '').slice(0, 10);
+      var stats = m.stats || {};
+      return '<div class="lib-card" data-id="' + m.id + '">'
+        + '<div class="lib-card-title">' + (m.name || 'Untitled') + '</div>'
+        + '<div class="lib-card-meta">' + date + ' · markup</div>'
+        + '<div class="lib-card-stats">'
+        + '<span>' + (stats.markers || 0) + ' markers</span>'
+        + '<span>' + (stats.lines || 0) + ' lines</span>'
+        + '<span>' + (stats.polygons || 0) + ' polygons</span>'
+        + '</div>'
+        + '<div class="lib-card-actions">'
+        + '<button data-act="open" class="primary">Open in Markup</button>'
+        + '<button data-act="send">Send to Print</button>'
+        + '<button data-act="del">Delete</button>'
+        + '</div></div>';
+    }).join('');
+    grid.querySelectorAll('.lib-card').forEach(function (card) {
+      var id = card.dataset.id;
+      card.querySelector('[data-act="open"]').onclick = function () {
+        Aurelia.save('aurelia.pendingMarkup', id);
+        location.href = 'markup.html';
+      };
+      card.querySelector('[data-act="send"]').onclick = function () {
+        Aurelia.save('aurelia.pendingImport', id);
+        location.href = 'print.html';
+      };
+      card.querySelector('[data-act="del"]').onclick = function () {
+        if (!confirm('Delete this saved markup?')) return;
+        Aurelia.deleteSavedMarkup(id);
+        renderMarkups();
+        renderFacts();
+      };
+    });
+  }
+
+  /* ---------- SAVED SHEETS ---------- */
+  function renderSheets() {
+    var grid = document.getElementById('sheetsGrid');
+    var list = Aurelia.getSavedSheets();
+    document.getElementById('sheetsCount').textContent = list.length;
+    if (!list.length) { grid.innerHTML = '<div class="lib-empty">No saved sheet sets yet. Open Print and click Save layout.</div>'; return; }
+    grid.innerHTML = list.map(function (s) {
+      var date = (s.createdAt || '').slice(0, 10);
+      return '<div class="lib-card" data-id="' + s.id + '">'
+        + '<div class="lib-card-title">' + (s.name || 'Untitled') + '</div>'
+        + '<div class="lib-card-meta">' + date + ' · ' + (s.sheets ? s.sheets.length : 0) + ' sheets · ' + (s.opts ? s.opts.pageSize : 'A4') + '</div>'
+        + '<div class="lib-card-actions">'
+        + '<button data-act="open" class="primary">Open in Print</button>'
+        + '<button data-act="del">Delete</button>'
+        + '</div></div>';
+    }).join('');
+    grid.querySelectorAll('.lib-card').forEach(function (card) {
+      var id = card.dataset.id;
+      card.querySelector('[data-act="open"]').onclick = function () {
+        Aurelia.save('aurelia.pendingSheets', id);
+        location.href = 'print.html';
+      };
+      card.querySelector('[data-act="del"]').onclick = function () {
+        if (!confirm('Delete this saved sheet set?')) return;
+        Aurelia.deleteSavedSheets(id);
+        renderSheets();
+        renderFacts();
+      };
+    });
+  }
+
+  /* ---------- PRESETS ---------- */
+  function renderPresets() {
+    var grid = document.getElementById('presetsGrid');
+    var builtin = Aurelia.BUILTIN_PRESETS.map(function (p) { return Object.assign({ _builtin: true }, p); });
+    var user = Aurelia.getUserPresets();
+    var all = builtin.concat(user);
+    document.getElementById('presetsCount').textContent = all.length;
+    grid.innerHTML = all.map(function (p) {
+      var layers = p.stack ? p.stack.map(function (e) { return e.id; }).join(', ') : '';
+      return '<div class="lib-card" data-id="' + p.id + '">'
+        + '<div class="lib-card-title">' + p.name + '</div>'
+        + '<div class="lib-card-meta">' + (p._builtin ? 'built-in' : 'custom') + ' · ' + (p.stack ? p.stack.length : 0) + ' layers</div>'
+        + '<div class="lib-card-actions">'
+        + '<button data-act="use" class="primary">Use in Map</button>'
+        + (p._builtin ? '' : '<button data-act="del">Delete</button>')
+        + '</div></div>';
+    }).join('');
+    grid.querySelectorAll('.lib-card').forEach(function (card) {
+      var id = card.dataset.id;
+      card.querySelector('[data-act="use"]').onclick = function () {
+        var p = all.find(function (x) { return x.id === id; });
+        if (p && p.stack) {
+          Aurelia.setStack(p.stack.map(function (e) { return Object.assign({}, e); }));
+          Aurelia.toast('Preset loaded — opening map');
+          setTimeout(function () { location.href = 'map.html'; }, 400);
+        }
+      };
+      var del = card.querySelector('[data-act="del"]');
+      if (del) del.onclick = function () {
+        if (!confirm('Delete this preset?')) return;
+        Aurelia.deleteUserPreset(id);
+        renderPresets();
+      };
+    });
+  }
+
+  /* ---------- CLEAR ALL ---------- */
+  document.getElementById('clearAllBtn').onclick = function () {
+    if (!confirm('Clear ALL data? This cannot be undone.')) return;
+    Aurelia.Storage.clear();
+    Aurelia.toast('All data cleared');
+    setTimeout(function () { location.reload(); }, 600);
+  };
+
+  renderFacts();
+  renderMarkups();
+  renderSheets();
+  renderPresets();
+})();
+</script>
+</body>
+</html>
