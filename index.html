@@ -38,6 +38,10 @@
       <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="mode-card-title">Markup</div><div class="mode-card-sub">lock an area, annotate</div>
     </button>
+    <button class="mode-card" data-mode="library">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M9 3v18" stroke="currentColor" stroke-width="1.7"/></svg>
+      <div class="mode-card-title">Library</div><div class="mode-card-sub">saved items</div>
+    </button>
   </div>
   <button class="home-skip" id="homeSkip">Skip to map</button>
 </div></div>
@@ -51,9 +55,7 @@
   document.querySelectorAll('.home-modes .mode-card').forEach(function (card) {
     card.onclick = function () {
       var m = card.dataset.mode;
-      if (m === 'map') location.href = 'map.html';
-      else if (m === 'print') location.href = 'print.html';
-      else if (m === 'markup') location.href = 'markup.html';
+      location.href = m + '.html';
     };
   });
   document.getElementById('homeSkip').onclick = function () { location.href = 'map.html'; };
