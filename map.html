@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="shared.css">
 <style>
-/* map-mode specific */
 .lc { background: var(--surface); border-radius: var(--r); padding: 6px 8px 8px; margin-bottom: 6px; box-shadow: var(--sh-1); }
 .lc-top { display: flex; align-items: center; gap: 7px; }
 .lc-eye { width: 24px; height: 24px; border: 0; background: transparent; border-radius: var(--r-sm); display: grid; place-items: center; cursor: pointer; color: var(--ink-3); flex: 0 0 auto; }
@@ -24,12 +23,11 @@
 .lc-val { width: 30px; flex: 0 0 30px; text-align: right; font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); }
 .lc-select { flex: 1; height: 22px; padding: 0 4px; border: 0; background: var(--paper-2); border-radius: var(--r-sm); font-size: 11px; color: var(--ink); outline: none; }
 
-.ov-row { display: flex; align-items: center; gap: 9px; padding: 5px 0; }
-.ov-row .swatch { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 16px; }
-
-.mk-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; color: var(--ink-2); }
-.mk-row .mk-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 2px; flex: 0 0 8px; }
+.mk-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.mk-row:hover { color: var(--ink); }
+.mk-row .mk-dot { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 10px; }
 .mk-row .mk-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-row .icon-btn { width: 22px; height: 22px; }
 
 .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -85,15 +83,34 @@
   L.control.scale({ position: 'bottomright', imperial: Aurelia.getSettings().units === 'imperial' }).addTo(map);
 
   var stackBinding = Aurelia.bindStackToMap(map, 'attributionBar');
-  Aurelia.bindMarkersToMap(map, { onClick: function (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 13)); } });
-  /* markup geometry shows read-only on map */
+  Aurelia.bindMarkersToMap(map, {
+    onClick: function (m) {
+      openMarkerEdit(m);
+    },
+    onDragEnd: function (m, pos) {
+      Aurelia.markersUpdate(m.id, { lat: pos.lat, lng: pos.lng });
+    }
+  });
   Aurelia.bindLinesToMap(map, { interactive: false });
   Aurelia.bindPolygonsToMap(map, { interactive: false });
+
+  function openMarkerEdit(m) {
+    Aurelia.openMarkerDialog(m, {
+      onSave: function (updated) {
+        Aurelia.markersUpdate(m.id, updated);
+        renderMarkerList();
+        Aurelia.toast('Marker updated');
+      },
+      onDelete: function () {
+        Aurelia.markersRemove(m.id);
+        renderMarkerList();
+      }
+    });
+  }
 
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
 
-  /* ---------- LAYER LIST ---------- */
   function renderLayerList() {
     var el = document.getElementById('layerList');
     var stack = Aurelia.getStack();
@@ -108,7 +125,7 @@
       }
       return '<div class="lc" data-id="' + entry.id + '" draggable="true">'
         + '<div class="lc-top">'
-        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye" title="Toggle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></button>'
+        + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></button>'
         + '<span class="lc-swatch" style="background:' + item.swatch + '"></span>'
         + '<span class="lc-name">' + item.name + '</span>'
         + '<button class="lc-remove" data-act="del"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'
@@ -135,13 +152,11 @@
         Aurelia.stackRemove(id);
         renderLayerList();
       };
-      /* SLIDER: live update via direct layer access, save on change */
       var slider = card.querySelector('[data-act="opacity"]');
       slider.oninput = function (e) {
         var val = parseFloat(e.target.value);
         var rec = stackBinding.getLayer(id);
-        if (rec && rec.layer) rec.layer.setOpacity(val);
-        else if (rec && rec.setOpacity) rec.setOpacity(val);
+        if (rec && rec.setOpacity) rec.setOpacity(val);
         e.target.closest('.lc-ctl').querySelector('.lc-val').textContent = Math.round(val * 100) + '%';
       };
       slider.onchange = function (e) {
@@ -184,7 +199,6 @@
     });
   }
 
-  /* ---------- OVERLAYS ---------- */
   function renderOverlayList() {
     var el = document.getElementById('overlayList');
     if (!Aurelia.getSettings().enabledGroups.overlays) { el.innerHTML = '<div class="empty-note">Overlays disabled in settings.</div>'; return; }
@@ -203,37 +217,44 @@
     });
   }
 
-  /* ---------- MARKERS ---------- */
   function renderMarkerList() {
     var el = document.getElementById('markerList');
     var markers = Aurelia.getMarkers();
     document.getElementById('markerCount').textContent = markers.length;
-    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place, then click the map.</div>'; return; }
+    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place.</div>'; return; }
     el.innerHTML = markers.map(function (m) {
-      return '<div class="mk-row" data-id="' + m.id + '"><span class="mk-dot"></span><span class="mk-name">' + (m.name || 'Marker') + '</span>'
-        + '<button class="icon-btn" data-act="zoom" title="Zoom"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+      var color = m.color || '#1A1A18';
+      return '<div class="mk-row" data-id="' + m.id + '">'
+        + '<span class="mk-dot" style="background:' + color + '"></span>'
+        + '<span class="mk-name">' + (m.name || 'Marker') + '</span>'
+        + '<button class="icon-btn" data-act="edit" title="Edit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
         + '<button class="icon-btn" data-act="del" title="Delete"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
     }).join('');
     el.querySelectorAll('.mk-row').forEach(function (row) {
       var id = row.dataset.id;
-      row.querySelector('[data-act="zoom"]').onclick = function () {
+      row.onclick = function (e) {
+        if (e.target.closest('button')) return;
         var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
-        if (m) map.setView([m.lat, m.lng], Math.max(map.getZoom(), 14));
+        if (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 15)); openMarkerEdit(m); }
       };
-      row.querySelector('[data-act="del"]').onclick = function () {
+      row.querySelector('[data-act="edit"]').onclick = function (e) {
+        e.stopPropagation();
+        var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
+        if (m) openMarkerEdit(m);
+      };
+      row.querySelector('[data-act="del"]').onclick = function (e) {
+        e.stopPropagation();
         Aurelia.markersRemove(id);
         renderMarkerList();
       };
     });
   }
 
-  /* ---------- PRESETS ---------- */
   function renderPresetBar() {
     var bar = document.getElementById('presetBar');
     var all = Aurelia.BUILTIN_PRESETS.concat(Aurelia.getUserPresets());
     bar.innerHTML = all.map(function (p) {
-      var cls = 'chip' + (String(p.id).indexOf('custom-') === 0 ? ' custom' : '');
-      return '<button class="' + cls + '" data-id="' + p.id + '">' + p.name + '</button>';
+      return '<button class="chip" data-id="' + p.id + '">' + p.name + '</button>';
     }).join('');
     bar.querySelectorAll('.chip').forEach(function (chip) {
       chip.onclick = function () {
@@ -258,9 +279,9 @@
     if (!name) return;
     Aurelia.saveUserPreset({ id: 'custom-' + Date.now(), name: name.trim(), stack: Aurelia.getStack().map(function (e) { return Object.assign({}, e); }) });
     renderPresetBar();
+    Aurelia.toast('Preset saved');
   };
 
-  /* ---------- ADD LAYER PICKER ---------- */
   document.getElementById('addLayerBtn').onclick = function () {
     var m = document.createElement('div');
     m.className = 'modal open';
@@ -292,18 +313,19 @@
     });
   };
 
-  /* ---------- ADD MARKER ---------- */
   document.getElementById('addMarkerBtn').onclick = function () {
     Aurelia.toast('Click the map to place');
     map.once('click', function (e) {
-      var name = prompt('Marker name:', 'Marker ' + (Aurelia.getMarkers().length + 1));
-      if (name === null) return;
-      Aurelia.markersAdd({ lat: e.latlng.lat, lng: e.latlng.lng, name: name || 'Marker' });
-      renderMarkerList();
+      Aurelia.openMarkerDialog({ lat: e.latlng.lat, lng: e.latlng.lng, name: 'Marker ' + (Aurelia.getMarkers().length + 1), shape: 'square', color: '#1A1A18' }, {
+        isNew: true,
+        onSave: function (m) {
+          Aurelia.markersAdd(m);
+          renderMarkerList();
+        }
+      });
     });
   };
 
-  /* ---------- SEARCH ---------- */
   var pinMarker = null;
   function flyToResult(r) {
     map.flyTo([r.lat, r.lng], 14, { duration: 1.2 });
@@ -312,7 +334,6 @@
   }
   Aurelia.bindSearch(document.getElementById('topbarSearch'), document.getElementById('topbarSearchResults'), flyToResult);
 
-  /* ---------- INIT ---------- */
   renderLayerList();
   renderOverlayList();
   renderMarkerList();
