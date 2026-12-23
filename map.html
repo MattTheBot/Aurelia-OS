@@ -22,15 +22,7 @@
 .lc-ctl input[type=range] { flex: 1; }
 .lc-val { width: 30px; flex: 0 0 30px; text-align: right; font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); }
 .lc-select { flex: 1; height: 22px; padding: 0 4px; border: 0; background: var(--paper-2); border-radius: var(--r-sm); font-size: 11px; color: var(--ink); outline: none; }
-
-.mk-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; color: var(--ink-2); cursor: pointer; }
-.mk-row:hover { color: var(--ink); }
-.mk-row .mk-dot { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 10px; }
-.mk-row .mk-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mk-row .icon-btn { width: 22px; height: 22px; }
-
 .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-
 .cat-group { margin-bottom: 10px; }
 .cat-group-name { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--mid); margin: 6px 0 4px; }
 .cat-row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer; }
@@ -57,23 +49,19 @@
 <script src="shared.js"></script>
 <script>
 (function () {
-  var PANEL_HTML = `
-    <div class="side-section">
-      <div class="side-head"><span>Presets</span><span class="rule"></span><button class="linkbtn" id="savePresetBtn">Save</button></div>
-      <div class="chips preset-bar" id="presetBar"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Layers</span><span class="count" id="layerCount">0</span><span class="rule"></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>
-      <div id="layerList"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Overlays</span><span class="rule"></span></div>
-      <div id="overlayList"></div>
-    </div>
-    <div class="side-section">
-      <div class="side-head"><span>Markers</span><span class="count" id="markerCount">0</span><span class="rule"></span><button class="linkbtn" id="addMarkerBtn">+ Place</button></div>
-      <div id="markerList"></div>
-    </div>`;
+  var PANEL_HTML = ''
+    + '<div class="side-section">'
+    + '<div class="side-head"><span>Presets</span><span class="rule"></span><button class="linkbtn" id="savePresetBtn">Save</button></div>'
+    + '<div class="chips preset-bar" id="presetBar"></div>'
+    + '</div>'
+    + '<div class="side-section">'
+    + '<div class="side-head"><span>Layers</span><span class="count" id="layerCount">0</span><span class="rule"></span><button class="linkbtn" id="addLayerBtn">+ Add</button></div>'
+    + '<div id="layerList"></div>'
+    + '</div>'
+    + '<div class="side-section">'
+    + '<div class="side-head"><span>Overlays</span><span class="rule"></span></div>'
+    + '<div id="overlayList"></div>'
+    + '</div>';
 
   Aurelia.boot({ mode: 'map', search: true, panelHtml: PANEL_HTML, onSettingsChange: function () { renderLayerList(); renderOverlayList(); } });
 
@@ -83,30 +71,6 @@
   L.control.scale({ position: 'bottomright', imperial: Aurelia.getSettings().units === 'imperial' }).addTo(map);
 
   var stackBinding = Aurelia.bindStackToMap(map, 'attributionBar');
-  Aurelia.bindMarkersToMap(map, {
-    onClick: function (m) {
-      openMarkerEdit(m);
-    },
-    onDragEnd: function (m, pos) {
-      Aurelia.markersUpdate(m.id, { lat: pos.lat, lng: pos.lng });
-    }
-  });
-  Aurelia.bindLinesToMap(map, { interactive: false });
-  Aurelia.bindPolygonsToMap(map, { interactive: false });
-
-  function openMarkerEdit(m) {
-    Aurelia.openMarkerDialog(m, {
-      onSave: function (updated) {
-        Aurelia.markersUpdate(m.id, updated);
-        renderMarkerList();
-        Aurelia.toast('Marker updated');
-      },
-      onDelete: function () {
-        Aurelia.markersRemove(m.id);
-        renderMarkerList();
-      }
-    });
-  }
 
   map.on('moveend', function () { Aurelia.saveMapState(map.getCenter(), map.getZoom()); });
   map.on('mousemove', function (e) { document.getElementById('coords').textContent = Aurelia.fmtCoord(e.latlng.lat, e.latlng.lng); });
@@ -120,9 +84,7 @@
       var item = Aurelia.getCatalogItem(entry.id);
       if (!item) return '';
       var meta = 'z' + (item.maxNativeZoom || item.maxZoom || 19) + ' native';
-      if (item.maxZoom && item.maxNativeZoom && item.maxZoom > item.maxNativeZoom) {
-        meta += ' · overzoom to z' + item.maxZoom;
-      }
+      if (item.maxZoom && item.maxNativeZoom && item.maxZoom > item.maxNativeZoom) meta += ' · overzoom to z' + item.maxZoom;
       return '<div class="lc" data-id="' + entry.id + '" draggable="true">'
         + '<div class="lc-top">'
         + '<button class="lc-eye ' + (entry.visible ? 'on' : '') + '" data-act="eye"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></button>'
@@ -134,8 +96,7 @@
         + '<div class="lc-ctl"><span class="lc-lbl">Opacity</span><input type="range" min="0" max="1" step="0.05" value="' + entry.opacity + '" data-act="opacity"><span class="lc-val">' + Math.round(entry.opacity * 100) + '%</span></div>'
         + '<div class="lc-ctl"><span class="lc-lbl">Blend</span><select class="lc-select" data-act="blend">'
         + ['normal', 'multiply', 'screen', 'darken', 'lighten', 'overlay'].map(function (b) { return '<option value="' + b + '"' + (entry.blend === b ? ' selected' : '') + '>' + b + '</option>'; }).join('')
-        + '</select></div>'
-        + '</div>';
+        + '</select></div></div>';
     }).join('');
 
     el.querySelectorAll('.lc').forEach(function (card) {
@@ -159,16 +120,11 @@
         if (rec && rec.setOpacity) rec.setOpacity(val);
         e.target.closest('.lc-ctl').querySelector('.lc-val').textContent = Math.round(val * 100) + '%';
       };
-      slider.onchange = function (e) {
-        Aurelia.stackUpdate(id, { opacity: parseFloat(e.target.value) });
-      };
-      card.querySelector('[data-act="blend"]').onchange = function (e) {
-        Aurelia.stackUpdate(id, { blend: e.target.value });
-      };
+      slider.onchange = function (e) { Aurelia.stackUpdate(id, { opacity: parseFloat(e.target.value) }); };
+      card.querySelector('[data-act="blend"]').onchange = function (e) { Aurelia.stackUpdate(id, { blend: e.target.value }); };
       card.addEventListener('dragstart', function (e) {
         var t = e.target;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' ||
-            (t.closest && t.closest('input, select, button')))) { e.preventDefault(); return; }
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' || (t.closest && t.closest('input, select, button')))) { e.preventDefault(); return; }
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', id);
         window.__dragId = id;
@@ -217,39 +173,6 @@
     });
   }
 
-  function renderMarkerList() {
-    var el = document.getElementById('markerList');
-    var markers = Aurelia.getMarkers();
-    document.getElementById('markerCount').textContent = markers.length;
-    if (!markers.length) { el.innerHTML = '<div class="empty-note">No markers. Click + Place.</div>'; return; }
-    el.innerHTML = markers.map(function (m) {
-      var color = m.color || '#1A1A18';
-      return '<div class="mk-row" data-id="' + m.id + '">'
-        + '<span class="mk-dot" style="background:' + color + '"></span>'
-        + '<span class="mk-name">' + (m.name || 'Marker') + '</span>'
-        + '<button class="icon-btn" data-act="edit" title="Edit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
-        + '<button class="icon-btn" data-act="del" title="Delete"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
-    }).join('');
-    el.querySelectorAll('.mk-row').forEach(function (row) {
-      var id = row.dataset.id;
-      row.onclick = function (e) {
-        if (e.target.closest('button')) return;
-        var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
-        if (m) { map.setView([m.lat, m.lng], Math.max(map.getZoom(), 15)); openMarkerEdit(m); }
-      };
-      row.querySelector('[data-act="edit"]').onclick = function (e) {
-        e.stopPropagation();
-        var m = Aurelia.getMarkers().find(function (x) { return x.id === id; });
-        if (m) openMarkerEdit(m);
-      };
-      row.querySelector('[data-act="del"]').onclick = function (e) {
-        e.stopPropagation();
-        Aurelia.markersRemove(id);
-        renderMarkerList();
-      };
-    });
-  }
-
   function renderPresetBar() {
     var bar = document.getElementById('presetBar');
     var all = Aurelia.BUILTIN_PRESETS.concat(Aurelia.getUserPresets());
@@ -290,8 +213,9 @@
     Object.entries(Aurelia.CATALOG).forEach(function (pair) {
       var key = pair[0], group = pair[1];
       if (!s.enabledGroups[key]) return;
-      var inStack = new Set(Aurelia.getStack().map(function (e) { return e.id; }));
-      var items = group.items.filter(function (i) { return !inStack.has(i.id); });
+      var inStack = {};
+      Aurelia.getStack().forEach(function (e) { inStack[e.id] = true; });
+      var items = group.items.filter(function (i) { return !inStack[i.id]; });
       if (!items.length) return;
       html += '<div class="cat-group"><div class="cat-group-name">' + group.name + '</div>';
       items.forEach(function (item) {
@@ -313,19 +237,6 @@
     });
   };
 
-  document.getElementById('addMarkerBtn').onclick = function () {
-    Aurelia.toast('Click the map to place');
-    map.once('click', function (e) {
-      Aurelia.openMarkerDialog({ lat: e.latlng.lat, lng: e.latlng.lng, name: 'Marker ' + (Aurelia.getMarkers().length + 1), shape: 'square', color: '#1A1A18' }, {
-        isNew: true,
-        onSave: function (m) {
-          Aurelia.markersAdd(m);
-          renderMarkerList();
-        }
-      });
-    });
-  };
-
   var pinMarker = null;
   function flyToResult(r) {
     map.flyTo([r.lat, r.lng], 14, { duration: 1.2 });
@@ -336,7 +247,6 @@
 
   renderLayerList();
   renderOverlayList();
-  renderMarkerList();
   renderPresetBar();
 })();
 </script>
